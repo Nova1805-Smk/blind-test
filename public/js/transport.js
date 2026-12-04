@@ -193,8 +193,18 @@
     let broadcastCh = null;
     let p2pCountdownTimer = null;
     let p2pGuessTimer = null;
+    let reconnectTimer = null;
+    let destroyedManually = false;
+    let lastJoinPayload = null;
     let onStateCb = () => {};
     let onStatusCb = () => {};
+
+    function clearReconnectTimer() {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+    }
 
     function clearP2PCountdown() {
       if (p2pCountdownTimer) {
@@ -394,6 +404,7 @@
         roomCode = targetRoomCode.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12) || 'ANNIV';
       }
       disconnect();
+      destroyedManually = false;
       onStatusCb('connecting');
 
       // Also listen to local BroadcastChannel if same-PC TV display
@@ -408,6 +419,60 @@
       }
 
       const PeerClass = await loadPeerJs();
+
+      function attachHostConn() {
+        if (destroyedManually || !peer || peer.destroyed) return;
+        if (hostConn && hostConn.open) return;
+
+        hostConn = peer.connect(peerIdForRoom(roomCode), { reliable: true });
+
+        hostConn.on('open', () => {
+          clearReconnectTimer();
+          onStatusCb('connected');
+          if (lastJoinPayload) {
+            sendRequest('join', lastJoinPayload).catch(() => {});
+          }
+        });
+
+        hostConn.on('data', (msg) => {
+          if (!msg) return;
+          if (msg.type === 'state' && msg.state) {
+            onStateCb(msg.state);
+          } else if (msg.type === 'ack' && pendingReqs.has(msg.reqId)) {
+            const p = pendingReqs.get(msg.reqId);
+            pendingReqs.delete(msg.reqId);
+            clearTimeout(p.timer);
+            p.resolve(msg.payload);
+          }
+        });
+
+        hostConn.on('close', () => {
+          if (destroyedManually) return;
+          onStatusCb('reconnecting');
+          clearReconnectTimer();
+          reconnectTimer = setTimeout(attachHostConn, 2000);
+        });
+
+        hostConn.on('error', () => {
+          if (destroyedManually) return;
+          clearReconnectTimer();
+          reconnectTimer = setTimeout(attachHostConn, 2500);
+        });
+      }
+
+      if (typeof document !== 'undefined' && !connectToHost._visBound) {
+        connectToHost._visBound = true;
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && !destroyedManually && peer && !peer.destroyed) {
+            if (peer.disconnected) {
+              try { peer.reconnect(); } catch {}
+            }
+            if (!hostConn || !hostConn.open) {
+              attachHostConn();
+            }
+          }
+        });
+      }
 
       return new Promise((resolve, reject) => {
         peer = new PeerClass(undefined, {
@@ -430,34 +495,18 @@
         }, 12000);
 
         peer.on('open', () => {
-          hostConn = peer.connect(peerIdForRoom(roomCode), { reliable: true });
-
-          hostConn.on('open', () => {
-            clearTimeout(timeout);
-            settled = true;
-            onStatusCb('connected');
-            resolve({ ok: true });
-          });
-
-          hostConn.on('data', (msg) => {
-            if (!msg) return;
-            if (msg.type === 'state' && msg.state) {
-              onStateCb(msg.state);
-            } else if (msg.type === 'ack' && pendingReqs.has(msg.reqId)) {
-              const p = pendingReqs.get(msg.reqId);
-              pendingReqs.delete(msg.reqId);
-              clearTimeout(p.timer);
-              p.resolve(msg.payload);
+          attachHostConn();
+          const waitOpen = setInterval(() => {
+            if (hostConn && hostConn.open) {
+              clearInterval(waitOpen);
+              clearTimeout(timeout);
+              if (!settled) {
+                settled = true;
+                resolve({ ok: true });
+              }
             }
-          });
-
-          hostConn.on('close', () => {
-            onStatusCb('reconnecting');
-          });
-
-          hostConn.on('error', (err) => {
-            onStatusCb('error', err.message || 'Erreur de connexion');
-          });
+          }, 80);
+          setTimeout(() => clearInterval(waitOpen), 12500);
         });
 
         peer.on('error', (err) => {
@@ -493,6 +542,8 @@
     }
 
     function disconnect() {
+      destroyedManually = true;
+      clearReconnectTimer();
       for (const p of pendingReqs.values()) {
         clearTimeout(p.timer);
       }
@@ -529,9 +580,19 @@
         if (room && (!hostConn || !hostConn.open || room.toUpperCase() !== roomCode)) {
           await connectToHost(room);
         }
-        return sendRequest('join', {
+        const res = await sendRequest('join', {
           playerId, pseudo, teamId, buzzerStyle, buzzerSound, buzzerCustomAudio
         });
+        if (res && res.ok && res.player) {
+          lastJoinPayload = {
+            playerId: res.player.id,
+            pseudo: res.player.pseudo,
+            teamId: res.player.teamId,
+            buzzerStyle: res.player.buzzerStyle,
+            buzzerSound: res.player.buzzerSound
+          };
+        }
+        return res;
       },
       async updatePrefs({ playerId, teamId, buzzerStyle, buzzerSound, buzzerCustomAudio }) {
         return sendRequest('prefs', {
