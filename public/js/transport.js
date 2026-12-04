@@ -192,6 +192,7 @@
     let game = null;
     let broadcastCh = null;
     let p2pCountdownTimer = null;
+    let p2pGuessTimer = null;
     let onStateCb = () => {};
     let onStatusCb = () => {};
 
@@ -200,6 +201,25 @@
         clearTimeout(p2pCountdownTimer);
         p2pCountdownTimer = null;
       }
+    }
+
+    function clearP2PGuessTimer() {
+      if (p2pGuessTimer) {
+        clearTimeout(p2pGuessTimer);
+        p2pGuessTimer = null;
+      }
+    }
+
+    function scheduleP2PGuessTimeout(ms) {
+      clearP2PGuessTimer();
+      const waitMs = Math.max(500, Number(ms) || 30000);
+      p2pGuessTimer = setTimeout(() => {
+        p2pGuessTimer = null;
+        if (game && game.state.phase === 'armed') {
+          const res = game.timeoutRound();
+          if (res.ok) broadcastP2PState();
+        }
+      }, waitMs);
     }
 
     function peerIdForRoom(code) {
@@ -282,6 +302,9 @@
           playerId: data.playerId,
           roundId: data.roundId
         });
+        if (result.ok && result.isFirst) {
+          clearP2PGuessTimer();
+        }
         conn.send({
           type: 'ack',
           reqId: data.reqId,
@@ -524,10 +547,12 @@
         switch (action) {
           case 'start':
             clearP2PCountdown();
+            clearP2PGuessTimer();
             result = game.startGame();
             break;
           case 'countdown': {
             clearP2PCountdown();
+            clearP2PGuessTimer();
             const sec = Math.max(1, Math.min(10, Number(payload.countdownSec) || 5));
             result = game.startCountdown({
               trackLabel: payload.trackLabel,
@@ -539,7 +564,8 @@
               p2pCountdownTimer = setTimeout(() => {
                 p2pCountdownTimer = null;
                 if (game && game.state.phase === 'countdown') {
-                  game.armBuzzer();
+                  const armedRes = game.armBuzzer();
+                  if (armedRes.ok) scheduleP2PGuessTimeout(armedRes.guessRemainingMs);
                   broadcastP2PState();
                 }
               }, sec * 1000);
@@ -554,15 +580,19 @@
               trackCover: payload.trackCover,
               audioUrl: payload.audioUrl
             });
+            if (result.ok) scheduleP2PGuessTimeout(result.guessRemainingMs);
             break;
           case 'judge':
+            clearP2PGuessTimer();
             result = game.judgeAnswer({ correct: Boolean(payload.correct) });
             break;
           case 'cancelBuzz':
             result = game.cancelBuzz();
+            if (result.ok) scheduleP2PGuessTimeout(result.guessRemainingMs);
             break;
           case 'skip':
             clearP2PCountdown();
+            clearP2PGuessTimer();
             result = game.skipRound({ reveal: Boolean(payload.reveal) });
             break;
           case 'setTrack':
@@ -585,10 +615,12 @@
             break;
           case 'finish':
             clearP2PCountdown();
+            clearP2PGuessTimer();
             result = game.finishGame();
             break;
           case 'reset':
             clearP2PCountdown();
+            clearP2PGuessTimer();
             result = game.resetGame({ keepPlayers: payload.keepPlayers !== false });
             break;
           default:

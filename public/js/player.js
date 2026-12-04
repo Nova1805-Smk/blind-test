@@ -55,6 +55,10 @@
 
   const resultBanner = document.getElementById('resultBanner');
   const revealedTrack = document.getElementById('revealedTrack');
+  const playerProgressWrap = document.getElementById('playerProgressWrap');
+  const playerProgressLabel = document.getElementById('playerProgressLabel');
+  const playerProgressTime = document.getElementById('playerProgressTime');
+  const playerProgressFill = document.getElementById('playerProgressFill');
   const teamBoardWrap = document.getElementById('teamBoardWrap');
   const liveTeamBoard = document.getElementById('liveTeamBoard');
   const liveScoreboard = document.getElementById('liveScoreboard');
@@ -69,6 +73,7 @@
   let buzzInFlight = false;
   let clockOffsetMs = 0;
   let countdownInterval = null;
+  let progressInterval = null;
   let lastTickVal = null;
 
   let selectedStyle = localStorage.getItem('bt_pref_style') || 'gold';
@@ -417,6 +422,43 @@
     lastTickVal = null;
   }
 
+  function stopProgressLoop() {
+    if (progressInterval) {
+      clearInterval(progressInterval);
+      progressInterval = null;
+    }
+  }
+
+  function formatSec(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${r < 10 ? '0' : ''}${r}`;
+  }
+
+  function startProgressLoop({ totalMs, endsAt, label, urgentThresholdSec = 5 }) {
+    stopProgressLoop();
+    playerProgressWrap.classList.remove('hidden');
+    playerProgressLabel.textContent = label;
+
+    const tick = () => {
+      const remainingMs = Math.max(0, endsAt - (Date.now() + clockOffsetMs));
+      const elapsedMs = Math.max(0, Math.min(totalMs, totalMs - remainingMs));
+      const pct = totalMs > 0 ? (elapsedMs / totalMs) * 100 : 0;
+      playerProgressFill.style.width = `${pct.toFixed(1)}%`;
+      playerProgressFill.classList.toggle(
+        'is-urgent',
+        urgentThresholdSec > 0 && remainingMs <= urgentThresholdSec * 1000
+      );
+      playerProgressTime.textContent = `${formatSec(elapsedMs / 1000)} / ${formatSec(totalMs / 1000)}`;
+      if (remainingMs <= 0) {
+        stopProgressLoop();
+      }
+    };
+    tick();
+    progressInterval = setInterval(tick, 100);
+  }
+
   function startCountdownLoop(endsAt) {
     stopCountdownLoop();
     const update = () => {
@@ -604,11 +646,19 @@
 
     resultBanner.classList.add('hidden');
     revealedTrack.classList.add('hidden');
+    playerProgressWrap.classList.add('hidden');
+    stopProgressLoop();
 
     if (state.phase === 'waiting') {
-      buzzerStatusText.textContent = 'Prépare-toi…';
-      buzzerSubtext.textContent = 'Le Parrain va bientôt lancer la manche';
-      setBuzzerVisual('off', me.buzzerStyle, '⏳', 'ATTENDS', 'Buzzer fermé', false);
+      if (state.roundTimedOut) {
+        buzzerStatusText.textContent = '⏱ Temps écoulé !';
+        buzzerSubtext.textContent = 'Personne n’a buzzé dans les 30 secondes — musique en pause';
+        setBuzzerVisual('off', me.buzzerStyle, '⏱', 'EXPIRÉ', '30s écoulées', false);
+      } else {
+        buzzerStatusText.textContent = 'Prépare-toi…';
+        buzzerSubtext.textContent = 'Le Parrain va bientôt lancer la manche';
+        setBuzzerVisual('off', me.buzzerStyle, '⏳', 'ATTENDS', 'Buzzer fermé', false);
+      }
     } else if (state.phase === 'armed') {
       if (isLocked) {
         buzzerStatusText.textContent = 'Rebond en cours';
@@ -616,8 +666,16 @@
         setBuzzerVisual('dimmed', me.buzzerStyle, '🚫', 'BLOQUÉ', 'Manche suivante', false);
       } else {
         buzzerStatusText.textContent = 'Écoute la musique et frappe vite !';
-        buzzerSubtext.textContent = 'Le premier à cliquer s’illumine';
+        buzzerSubtext.textContent = '30 secondes max pour buzzer';
         setBuzzerVisual('armed', me.buzzerStyle, styleObj.icon, 'BUZZ !', styleObj.name, true);
+      }
+      if (state.guessEndsAt) {
+        startProgressLoop({
+          totalMs: state.guessDurationMs || 30000,
+          endsAt: state.guessEndsAt,
+          label: 'Temps pour buzzer',
+          urgentThresholdSec: 5
+        });
       }
     } else if (state.phase === 'buzzed' && state.winner) {
       const winnerTeam = state.winner.teamName ? ` (${state.winner.teamName})` : '';
@@ -637,14 +695,23 @@
       const teamSuffix = r.teamName ? ` (${r.teamName})` : '';
       if (r.playerId === me.id && r.correct) {
         buzzerStatusText.textContent = 'Magnifico ! +1 point 🎉';
-        buzzerSubtext.textContent = 'Profite de l’extrait de 15s !';
+        buzzerSubtext.textContent = 'Extrait 15s au meilleur moment !';
         setBuzzerVisual('lit', me.buzzerStyle, '✅', '+1 PT', 'Bonne réponse !', false);
       } else {
         buzzerStatusText.textContent = r.correct
           ? `Point pour ${r.pseudo}${teamSuffix} !`
           : `Raté pour ${r.pseudo}${teamSuffix} (0 pt)`;
-        buzzerSubtext.textContent = r.correct ? 'Extrait de 15s en cours…' : 'En attente de la suite…';
+        buzzerSubtext.textContent = r.correct ? 'Extrait 15s au meilleur moment…' : 'En attente de la suite…';
         setBuzzerVisual('off', me.buzzerStyle, r.correct ? '🥂' : '❌', r.correct ? 'VALIDÉ' : 'FAUX', '', false);
+      }
+
+      if (r.correct && state.celebrationEndsAt) {
+        startProgressLoop({
+          totalMs: state.celebrationDurationMs || 15000,
+          endsAt: state.celebrationEndsAt,
+          label: 'Extrait meilleur moment (15s)',
+          urgentThresholdSec: 0
+        });
       }
 
       resultBanner.className = `result-banner ${r.correct ? 'is-correct' : 'is-wrong'}`;

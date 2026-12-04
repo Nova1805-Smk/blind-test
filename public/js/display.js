@@ -9,6 +9,10 @@
   const tvTitle = document.getElementById('tvTitle');
   const tvSub = document.getElementById('tvSub');
   const tvRevealed = document.getElementById('tvRevealed');
+  const tvProgressWrap = document.getElementById('tvProgressWrap');
+  const tvProgressLabel = document.getElementById('tvProgressLabel');
+  const tvProgressTime = document.getElementById('tvProgressTime');
+  const tvProgressFill = document.getElementById('tvProgressFill');
   const tvPodium = document.getElementById('tvPodium');
   const tvTeamsWrap = document.getElementById('tvTeamsWrap');
   const tvTeamBoard = document.getElementById('tvTeamBoard');
@@ -21,6 +25,7 @@
   let lastResultKey = '';
   let clockOffsetMs = 0;
   let tvCountdownInterval = null;
+  let tvProgressInterval = null;
   let lastTickVal = null;
 
   const syncedAudio = window.SpeakeasyMusic
@@ -79,6 +84,43 @@
     lastTickVal = null;
   }
 
+  function stopTvProgress() {
+    if (tvProgressInterval) {
+      clearInterval(tvProgressInterval);
+      tvProgressInterval = null;
+    }
+  }
+
+  function formatSec(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${r < 10 ? '0' : ''}${r}`;
+  }
+
+  function startTvProgress({ totalMs, endsAt, label, urgentThresholdSec = 5 }) {
+    stopTvProgress();
+    tvProgressWrap.classList.remove('hidden');
+    tvProgressLabel.textContent = label;
+
+    const tick = () => {
+      const remainingMs = Math.max(0, endsAt - (Date.now() + clockOffsetMs));
+      const elapsedMs = Math.max(0, Math.min(totalMs, totalMs - remainingMs));
+      const pct = totalMs > 0 ? (elapsedMs / totalMs) * 100 : 0;
+      tvProgressFill.style.width = `${pct.toFixed(1)}%`;
+      tvProgressFill.classList.toggle(
+        'is-urgent',
+        urgentThresholdSec > 0 && remainingMs <= urgentThresholdSec * 1000
+      );
+      tvProgressTime.textContent = `${formatSec(elapsedMs / 1000)} / ${formatSec(totalMs / 1000)}`;
+      if (remainingMs <= 0) {
+        stopTvProgress();
+      }
+    };
+    tick();
+    tvProgressInterval = setInterval(tick, 100);
+  }
+
   function startTvCountdown(endsAt) {
     stopTvCountdown();
     const update = () => {
@@ -106,6 +148,8 @@
     tvCount.textContent = `${state.players.length} joueur${state.players.length > 1 ? 's' : ''}`;
 
     tvRevealed.classList.add('hidden');
+    tvProgressWrap.classList.add('hidden');
+    stopTvProgress();
     tvPodium.classList.add('hidden');
     tvTitle.style.color = '';
 
@@ -125,14 +169,28 @@
       tvSub.textContent = 'Rejoignez la table avec votre pseudo et choisissez votre buzzer !';
     } else if (state.phase === 'waiting') {
       tvRoundTag.textContent = `Manche ${state.round || 1}`;
-      tvEmoji.textContent = '⏳';
-      tvTitle.textContent = 'Silence dans la salle…';
-      tvSub.textContent = 'La manche va démarrer d’un instant à l’autre';
+      if (state.roundTimedOut) {
+        tvEmoji.textContent = '⏱';
+        tvTitle.textContent = 'Temps écoulé !';
+        tvSub.textContent = 'Personne n’a buzzé dans les 30 secondes — musique en pause';
+      } else {
+        tvEmoji.textContent = '⏳';
+        tvTitle.textContent = 'Silence dans la salle…';
+        tvSub.textContent = 'La manche va démarrer d’un instant à l’autre';
+      }
     } else if (state.phase === 'armed') {
       tvRoundTag.textContent = `Manche ${state.round}`;
       tvEmoji.textContent = '⚡';
       tvTitle.textContent = 'BUZZEZ !';
-      tvSub.textContent = 'Écoutez la musique et cliquez le plus vite possible !';
+      tvSub.textContent = '30 secondes max pour trouver le titre !';
+      if (state.guessEndsAt) {
+        startTvProgress({
+          totalMs: state.guessDurationMs || 30000,
+          endsAt: state.guessEndsAt,
+          label: 'Temps pour buzzer',
+          urgentThresholdSec: 5
+        });
+      }
     } else if (state.phase === 'buzzed' && state.winner) {
       tvRoundTag.textContent = `Manche ${state.round}`;
       tvEmoji.textContent = state.winner.teamEmblem || '🔥';
@@ -155,7 +213,16 @@
       tvRoundTag.textContent = `Manche ${state.round}`;
       tvEmoji.textContent = r.correct ? '🥂' : '❌';
       tvTitle.textContent = r.correct ? `+1 point pour ${r.pseudo}${teamSuffix} !` : `Raté pour ${r.pseudo}${teamSuffix} !`;
-      tvSub.textContent = r.correct ? 'Extrait de 15s au meilleur moment !' : '0 point sur ce coup-là';
+      tvSub.textContent = r.correct ? 'Extrait 15s au meilleur moment !' : '0 point sur ce coup-là';
+
+      if (r.correct && state.celebrationEndsAt) {
+        startTvProgress({
+          totalMs: state.celebrationDurationMs || 15000,
+          endsAt: state.celebrationEndsAt,
+          label: 'Extrait meilleur moment (15s)',
+          urgentThresholdSec: 0
+        });
+      }
 
       const resKey = `${state.roundId}:${r.playerId}:${r.correct}`;
       if (resKey !== lastResultKey) {

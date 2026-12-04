@@ -1279,3 +1279,44 @@ button, input, textarea, select {
   border: 1px solid var(--gold);
 }
 
+/* ==================== 30s / 15s TIMER PROGRESS BAR ==================== */
+.round-progress-wrap {
+  width: 100%;
+  max-width: 420px;
+  margin: 14px auto 4px;
+}
+
+.round-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gold-light);
+  margin-bottom: 6px;
+  letter-spacing: 0.04em;
+}
+
+.round-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 245, 220, 0.1);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  overflow: hidden;
+}
+
+.round-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold), var(--gold-light));
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.55);
+  transition: width 0.1s linear;
+}
+
+.round-progress-fill.is-urgent {
+  background: linear-gradient(90deg, #dc2626, #f59e0b);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.65);
+}
+

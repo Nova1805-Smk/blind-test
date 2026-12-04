@@ -202,19 +202,30 @@ describe('BlindTestEngine', () => {
     assert.equal(game.state.phase, 'armed');
     assert.equal(game.getPublicSnapshot().audio.status, 'playing');
     assert.equal(game.getPublicSnapshot().audio.mode, 'guess');
+    assert.equal(game.getPublicSnapshot().guessDurationMs, 30000);
+    assert.ok(game.getPublicSnapshot().guessEndsAt > Date.now() - 1000);
 
-    // Buzz pauses music
-    game.buzz({ playerId: p1.id, roundId: armed.roundId, now: 3000 });
+    // Timeout if nobody buzzes pauses music cleanly
+    const toRes = game.timeoutRound();
+    assert.equal(toRes.ok, true);
+    assert.equal(game.state.phase, 'waiting');
+    assert.equal(game.getPublicSnapshot().roundTimedOut, true);
     assert.equal(game.getPublicSnapshot().audio.status, 'paused');
 
-    // Correct answer reveals title + plays 15s celebration clip at best moment (startSec=8, maxSec=15)
+    // Re-arm and buzz -> pauses music
+    const armed2 = game.armBuzzer();
+    game.buzz({ playerId: p1.id, roundId: armed2.roundId, now: 3000 });
+    assert.equal(game.getPublicSnapshot().audio.status, 'paused');
+
+    // Correct answer reveals title + plays 15s celebration clip at peak moment (startSec=10, maxSec=15)
     game.judgeAnswer({ correct: true });
     const resSnap = game.getPublicSnapshot();
     assert.equal(resSnap.revealedTrack, 'Stromae - Alors on danse');
     assert.equal(resSnap.audio.status, 'playing');
     assert.equal(resSnap.audio.mode, 'celebrate');
-    assert.equal(resSnap.audio.startSec, 8);
+    assert.equal(resSnap.audio.startSec, 10);
     assert.equal(resSnap.audio.maxSec, 15);
+    assert.ok(resSnap.celebrationEndsAt > Date.now() - 1000);
   });
 });
 

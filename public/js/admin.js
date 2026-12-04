@@ -575,11 +575,17 @@
       spotlightTitle.textContent = 'En attente du lancement';
       spotlightExtra.textContent = 'Charge une playlist Deezer puis clique sur « Lancer la partie (5-4-3-2-1-GO) ».';
     } else if (state.phase === 'waiting') {
-      spotlightSubtitle.textContent = 'Buzzers éteints';
-      spotlightTitle.textContent = 'Prêt pour la manche';
-      spotlightExtra.textContent = state.currentTrack
-        ? `Piste prête : ${state.currentTrack}`
-        : 'Lance le décompte 5-4-3-2-1-GO !';
+      if (state.roundTimedOut) {
+        spotlightSubtitle.textContent = '⏱ TEMPS ÉCOULÉ (30s)';
+        spotlightTitle.textContent = 'Personne n’a buzzé';
+        spotlightExtra.textContent = 'La musique est en pause. Tu peux révéler le titre ou passer à la manche suivante.';
+      } else {
+        spotlightSubtitle.textContent = 'Buzzers éteints';
+        spotlightTitle.textContent = 'Prêt pour la manche';
+        spotlightExtra.textContent = state.currentTrack
+          ? `Piste prête : ${state.currentTrack}`
+          : 'Lance le décompte 5-4-3-2-1-GO !';
+      }
     } else if (state.phase === 'armed') {
       spotlightBox.classList.add('is-armed');
       spotlightSubtitle.textContent = '🎵 MUSIQUE EN COURS • BUZZER ACTIF';

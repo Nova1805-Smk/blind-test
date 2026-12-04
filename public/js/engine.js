@@ -49,6 +49,14 @@
       revealedCover: null,
       autoRevealOnCorrect: true,
       countdownEndsAt: null,
+      guessDurationMs: 30000,
+      guessRemainingMs: 30000,
+      guessStartedAt: null,
+      guessEndsAt: null,
+      roundTimedOut: false,
+      celebrationDurationMs: 15000,
+      celebrationStartedAt: null,
+      celebrationEndsAt: null,
       audioNonce: 0,
       audio: null,
       armedAt: null,
@@ -239,6 +247,12 @@
       state.buzzQueue = [];
       state.winner = null;
       state.lastResult = null;
+      state.roundTimedOut = false;
+      state.guessRemainingMs = state.guessDurationMs;
+      state.guessStartedAt = null;
+      state.guessEndsAt = null;
+      state.celebrationStartedAt = null;
+      state.celebrationEndsAt = null;
       if (typeof trackLabel === 'string') {
         state.currentTrack = trackLabel.trim();
       }
@@ -246,7 +260,7 @@
         state.currentCover = typeof trackCover === 'string' && trackCover ? trackCover : null;
       }
       if (audioUrl !== undefined) {
-        state.currentAudioUrl = typeof audioUrl === 'string' && audioUrl ? audioUrl : null;
+        state.currentAudioUrl = typeof audioUrl === 'string' && trackUrlOrNull(audioUrl);
       }
       const sec = Math.max(1, Math.min(10, Number(countdownSec) || 5));
       state.countdownEndsAt = Date.now() + sec * 1000;
@@ -258,6 +272,10 @@
       return { ok: true, round: state.round, countdownEndsAt: state.countdownEndsAt };
     }
 
+    function trackUrlOrNull(u) {
+      return typeof u === 'string' && u ? u : null;
+    }
+
     function armBuzzer({ rebound = false, trackLabel, trackCover, audioUrl } = {}) {
       const fromCountdown = state.phase === 'countdown';
       if (!rebound && !fromCountdown) {
@@ -265,6 +283,7 @@
         state.lockedPlayerIds = [];
         state.revealedTrack = null;
         state.revealedCover = null;
+        state.guessRemainingMs = state.guessDurationMs;
         if (typeof trackLabel === 'string') {
           state.currentTrack = trackLabel.trim();
         }
@@ -272,15 +291,24 @@
           state.currentCover = typeof trackCover === 'string' && trackCover ? trackCover : null;
         }
         if (audioUrl !== undefined) {
-          state.currentAudioUrl = typeof audioUrl === 'string' && audioUrl ? audioUrl : null;
+          state.currentAudioUrl = trackUrlOrNull(audioUrl);
         }
       }
+      if (!rebound) {
+        state.guessRemainingMs = state.guessDurationMs;
+      }
+      state.roundTimedOut = false;
+      state.celebrationStartedAt = null;
+      state.celebrationEndsAt = null;
       state.countdownEndsAt = null;
       state.roundId += 1;
       state.buzzQueue = [];
       state.winner = null;
       state.lastResult = null;
-      state.armedAt = Date.now();
+      const now = Date.now();
+      state.armedAt = now;
+      state.guessStartedAt = now;
+      state.guessEndsAt = now + state.guessRemainingMs;
       state.phase = 'armed';
 
       if (state.currentAudioUrl) {
@@ -292,11 +320,16 @@
           url: state.currentAudioUrl,
           startSec: 0,
           maxSec: 30,
-          startedAt: Date.now(),
+          startedAt: now,
           nonce: state.audioNonce
         };
       }
-      return { ok: true, round: state.round, roundId: state.roundId };
+      return {
+        ok: true,
+        round: state.round,
+        roundId: state.roundId,
+        guessRemainingMs: state.guessRemainingMs
+      };
     }
 
     function cancelBuzz() {
@@ -307,7 +340,10 @@
       state.buzzQueue = [];
       state.winner = null;
       state.lastResult = null;
-      state.armedAt = Date.now();
+      const now = Date.now();
+      state.armedAt = now;
+      state.guessStartedAt = now;
+      state.guessEndsAt = now + state.guessRemainingMs;
       state.phase = 'armed';
       if (state.currentAudioUrl) {
         state.audioNonce += 1;
@@ -318,7 +354,26 @@
           url: state.currentAudioUrl,
           startSec: 0,
           maxSec: 30,
-          startedAt: Date.now(),
+          startedAt: now,
+          nonce: state.audioNonce
+        };
+      }
+      return { ok: true, guessRemainingMs: state.guessRemainingMs };
+    }
+
+    function timeoutRound() {
+      if (state.phase !== 'armed') {
+        return { ok: false };
+      }
+      state.phase = 'waiting';
+      state.roundTimedOut = true;
+      state.guessEndsAt = null;
+      state.guessRemainingMs = 0;
+      if (state.currentAudioUrl) {
+        state.audioNonce += 1;
+        state.audio = {
+          status: 'paused',
+          url: state.currentAudioUrl,
           nonce: state.audioNonce
         };
       }
@@ -367,6 +422,9 @@
         state.buzzQueue.push({ ...entry, buzzerCustomAudio: null });
         state.winner = { ...entry };
         state.phase = 'buzzed';
+        const elapsed = state.guessStartedAt ? Math.max(0, Date.now() - state.guessStartedAt) : 0;
+        state.guessRemainingMs = Math.max(1000, state.guessRemainingMs - elapsed);
+        state.guessEndsAt = null;
         if (state.currentAudioUrl) {
           state.audioNonce += 1;
           state.audio = {
@@ -402,6 +460,9 @@
           state.revealedTrack = state.currentTrack;
           state.revealedCover = state.currentCover;
         }
+        const now = Date.now();
+        state.celebrationStartedAt = now;
+        state.celebrationEndsAt = now + state.celebrationDurationMs;
         if (state.currentAudioUrl) {
           state.audioNonce += 1;
           state.audio = {
@@ -409,9 +470,9 @@
             mode: 'celebrate',
             resume: false,
             url: state.currentAudioUrl,
-            startSec: 8,
+            startSec: 10,
             maxSec: 15,
-            startedAt: Date.now(),
+            startedAt: now,
             nonce: state.audioNonce
           };
         }
@@ -455,6 +516,11 @@
         state.revealedCover = state.currentCover;
       }
       state.countdownEndsAt = null;
+      state.guessStartedAt = null;
+      state.guessEndsAt = null;
+      state.roundTimedOut = false;
+      state.celebrationStartedAt = null;
+      state.celebrationEndsAt = null;
       state.buzzQueue = [];
       state.winner = null;
       state.lastResult = null;
@@ -538,6 +604,11 @@
       state.revealedTrack = null;
       state.revealedCover = null;
       state.countdownEndsAt = null;
+      state.guessStartedAt = null;
+      state.guessEndsAt = null;
+      state.roundTimedOut = false;
+      state.celebrationStartedAt = null;
+      state.celebrationEndsAt = null;
       state.audioNonce += 1;
       state.audio = null;
       state.armedAt = null;
@@ -606,6 +677,12 @@
         round: state.round,
         roundId: state.roundId,
         countdownEndsAt: state.countdownEndsAt,
+        guessDurationMs: state.guessDurationMs,
+        guessRemainingMs: state.guessRemainingMs,
+        guessEndsAt: state.guessEndsAt,
+        roundTimedOut: state.roundTimedOut,
+        celebrationDurationMs: state.celebrationDurationMs,
+        celebrationEndsAt: state.celebrationEndsAt,
         audio: state.audio ? { ...state.audio } : null,
         teamMode: state.teamMode,
         teams: state.teams.map((t) => ({ ...t })),
@@ -639,6 +716,7 @@
       startCountdown,
       armBuzzer,
       cancelBuzz,
+      timeoutRound,
       buzz,
       judgeAnswer,
       skipRound,

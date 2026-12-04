@@ -78,12 +78,32 @@ function createServer(options = {}) {
   const game = BlindTestEngine.createGame();
   const clients = new Set(); // { res, role, playerId }
   let countdownTimer = null;
+  let guessTimer = null;
 
   function clearCountdownTimer() {
     if (countdownTimer) {
       clearTimeout(countdownTimer);
       countdownTimer = null;
     }
+  }
+
+  function clearGuessTimer() {
+    if (guessTimer) {
+      clearTimeout(guessTimer);
+      guessTimer = null;
+    }
+  }
+
+  function scheduleGuessTimeout(ms) {
+    clearGuessTimer();
+    const waitMs = Math.max(500, Number(ms) || 30000);
+    guessTimer = setTimeout(() => {
+      guessTimer = null;
+      if (game.state.phase === 'armed') {
+        const res = game.timeoutRound();
+        if (res.ok) broadcastState();
+      }
+    }, waitMs);
   }
 
   function broadcastState() {
@@ -314,6 +334,9 @@ function createServer(options = {}) {
           sendJson(res, 409, { ...result, state: game.getPublicSnapshot() });
           return;
         }
+        if (result.isFirst) {
+          clearGuessTimer();
+        }
         broadcastState();
         sendJson(res, 200, { ...result, state: game.getPublicSnapshot() });
       } catch (err) {
@@ -350,10 +373,12 @@ function createServer(options = {}) {
         switch (body.action) {
           case 'start':
             clearCountdownTimer();
+            clearGuessTimer();
             result = game.startGame();
             break;
           case 'countdown': {
             clearCountdownTimer();
+            clearGuessTimer();
             const sec = Math.max(1, Math.min(10, Number(body.countdownSec) || 5));
             result = game.startCountdown({
               trackLabel: body.trackLabel,
@@ -365,7 +390,8 @@ function createServer(options = {}) {
               countdownTimer = setTimeout(() => {
                 countdownTimer = null;
                 if (game.state.phase === 'countdown') {
-                  game.armBuzzer();
+                  const armedRes = game.armBuzzer();
+                  if (armedRes.ok) scheduleGuessTimeout(armedRes.guessRemainingMs);
                   broadcastState();
                 }
               }, sec * 1000);
@@ -380,15 +406,19 @@ function createServer(options = {}) {
               trackCover: body.trackCover,
               audioUrl: body.audioUrl
             });
+            if (result.ok) scheduleGuessTimeout(result.guessRemainingMs);
             break;
           case 'judge':
+            clearGuessTimer();
             result = game.judgeAnswer({ correct: Boolean(body.correct) });
             break;
           case 'cancelBuzz':
             result = game.cancelBuzz();
+            if (result.ok) scheduleGuessTimeout(result.guessRemainingMs);
             break;
           case 'skip':
             clearCountdownTimer();
+            clearGuessTimer();
             result = game.skipRound({ reveal: Boolean(body.reveal) });
             break;
           case 'setTrack':
@@ -411,10 +441,12 @@ function createServer(options = {}) {
             break;
           case 'finish':
             clearCountdownTimer();
+            clearGuessTimer();
             result = game.finishGame();
             break;
           case 'reset':
             clearCountdownTimer();
+            clearGuessTimer();
             result = game.resetGame({ keepPlayers: body.keepPlayers !== false });
             break;
           default:
@@ -456,6 +488,7 @@ function createServer(options = {}) {
 
   server.on('close', () => {
     clearCountdownTimer();
+    clearGuessTimer();
     clearInterval(keepAliveTimer);
     for (const client of clients) {
       try {
