@@ -200,6 +200,14 @@
         ? `A buzzé en premier pour ${state.winner.teamName} !`
         : 'A buzzé en premier !';
 
+      const totalMs = state.guessDurationMs || 30000;
+      const elapsedMs = Math.max(0, Math.min(totalMs, totalMs - (state.guessRemainingMs || 0)));
+      tvProgressWrap.classList.remove('hidden');
+      tvProgressLabel.textContent = 'En pause (buzz !)';
+      tvProgressFill.classList.remove('is-urgent');
+      tvProgressFill.style.width = `${((elapsedMs / totalMs) * 100).toFixed(1)}%`;
+      tvProgressTime.textContent = `${formatSec(elapsedMs / 1000)} / ${formatSec(totalMs / 1000)}`;
+
       const buzzKey = `${state.roundId}:${state.winner.playerId}`;
       if (buzzKey !== lastTvBuzzKey) {
         lastTvBuzzKey = buzzKey;

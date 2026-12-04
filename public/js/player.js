@@ -679,6 +679,14 @@
       }
     } else if (state.phase === 'buzzed' && state.winner) {
       const winnerTeam = state.winner.teamName ? ` (${state.winner.teamName})` : '';
+      const totalMs = state.guessDurationMs || 30000;
+      const elapsedMs = Math.max(0, Math.min(totalMs, totalMs - (state.guessRemainingMs || 0)));
+      playerProgressWrap.classList.remove('hidden');
+      playerProgressLabel.textContent = 'En pause (buzz !)';
+      playerProgressFill.classList.remove('is-urgent');
+      playerProgressFill.style.width = `${((elapsedMs / totalMs) * 100).toFixed(1)}%`;
+      playerProgressTime.textContent = `${formatSec(elapsedMs / 1000)} / ${formatSec(totalMs / 1000)}`;
+
       if (state.winner.playerId === me.id) {
         buzzerStatusText.textContent = 'C’EST À TOI !';
         buzzerSubtext.textContent = 'Donne ta réponse à voix haute !';

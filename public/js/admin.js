@@ -28,6 +28,10 @@
   const spotlightSubtitle = document.getElementById('spotlightSubtitle');
   const spotlightTitle = document.getElementById('spotlightTitle');
   const spotlightExtra = document.getElementById('spotlightExtra');
+  const adminProgressWrap = document.getElementById('adminProgressWrap');
+  const adminProgressLabel = document.getElementById('adminProgressLabel');
+  const adminProgressTime = document.getElementById('adminProgressTime');
+  const adminProgressFill = document.getElementById('adminProgressFill');
   const judgeRow = document.getElementById('judgeRow');
   const buzzQueueBox = document.getElementById('buzzQueueBox');
 
@@ -81,6 +85,7 @@
   let currentState = null;
   let lastBuzzedRoundKey = '';
   let adminCountdownInterval = null;
+  let adminProgressInterval = null;
   let lastTickVal = null;
 
   // Deezer playlist state
@@ -487,6 +492,43 @@
     lastTickVal = null;
   }
 
+  function stopAdminProgressLoop() {
+    if (adminProgressInterval) {
+      clearInterval(adminProgressInterval);
+      adminProgressInterval = null;
+    }
+  }
+
+  function formatSec(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${r < 10 ? '0' : ''}${r}`;
+  }
+
+  function startAdminProgressLoop({ totalMs, endsAt, label, urgentThresholdSec = 5 }) {
+    stopAdminProgressLoop();
+    adminProgressWrap.classList.remove('hidden');
+    adminProgressLabel.textContent = label;
+
+    const tick = () => {
+      const remainingMs = Math.max(0, endsAt - Date.now());
+      const elapsedMs = Math.max(0, Math.min(totalMs, totalMs - remainingMs));
+      const pct = totalMs > 0 ? (elapsedMs / totalMs) * 100 : 0;
+      adminProgressFill.style.width = `${pct.toFixed(1)}%`;
+      adminProgressFill.classList.toggle(
+        'is-urgent',
+        urgentThresholdSec > 0 && remainingMs <= urgentThresholdSec * 1000
+      );
+      adminProgressTime.textContent = `${formatSec(elapsedMs / 1000)} / ${formatSec(totalMs / 1000)}`;
+      if (remainingMs <= 0) {
+        stopAdminProgressLoop();
+      }
+    };
+    tick();
+    adminProgressInterval = setInterval(tick, 100);
+  }
+
   function startAdminCountdownLoop(endsAt) {
     stopAdminCountdownLoop();
     const update = () => {
@@ -557,6 +599,8 @@
     spotlightBox.className = 'spotlight-box';
     judgeRow.classList.add('hidden');
     buzzQueueBox.classList.add('hidden');
+    adminProgressWrap.classList.add('hidden');
+    stopAdminProgressLoop();
     spotlightExtra.textContent = '';
 
     if (state.phase === 'countdown' && state.countdownEndsAt) {
@@ -593,6 +637,14 @@
       spotlightExtra.textContent = state.currentTrack
         ? `Titre secret : ${state.currentTrack}`
         : 'Tous les joueurs peuvent buzzer';
+      if (state.guessEndsAt) {
+        startAdminProgressLoop({
+          totalMs: state.guessDurationMs || 30000,
+          endsAt: state.guessEndsAt,
+          label: 'Temps pour buzzer',
+          urgentThresholdSec: 5
+        });
+      }
     } else if (state.phase === 'buzzed' && state.winner) {
       spotlightBox.classList.add('is-buzzed');
       const teamSuffix = state.winner.teamName ? ` • ${state.winner.teamEmblem || ''} ${state.winner.teamName}` : '';
@@ -603,6 +655,14 @@
         ? `Réponse attendue : ${state.currentTrack}`
         : 'Écoute sa réponse et valide Vrai ou Faux :';
       judgeRow.classList.remove('hidden');
+
+      const totalMs = state.guessDurationMs || 30000;
+      const elapsedMs = Math.max(0, Math.min(totalMs, totalMs - (state.guessRemainingMs || 0)));
+      adminProgressWrap.classList.remove('hidden');
+      adminProgressLabel.textContent = 'En pause (buzz !)';
+      adminProgressFill.classList.remove('is-urgent');
+      adminProgressFill.style.width = `${((elapsedMs / totalMs) * 100).toFixed(1)}%`;
+      adminProgressTime.textContent = `${formatSec(elapsedMs / 1000)} / ${formatSec(totalMs / 1000)}`;
 
       if (state.buzzQueue.length > 1) {
         buzzQueueBox.classList.remove('hidden');
@@ -626,6 +686,14 @@
       spotlightExtra.textContent = r.correct
         ? 'Extrait de 15s en cours ! Passe à la manche suivante quand tu es prêt.'
         : 'Tu peux relancer en Rebond ou passer à la manche suivante.';
+      if (r.correct && state.celebrationEndsAt) {
+        startAdminProgressLoop({
+          totalMs: state.celebrationDurationMs || 15000,
+          endsAt: state.celebrationEndsAt,
+          label: 'Extrait meilleur moment (15s)',
+          urgentThresholdSec: 0
+        });
+      }
     } else if (state.phase === 'finished') {
       spotlightTitle.style.color = '';
       if (state.teamMode && state.teamStandings.length > 0) {

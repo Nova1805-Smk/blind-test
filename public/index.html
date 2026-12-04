@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=3" />
 </head>
 <body>
   <header class="topbar">
@@ -135,6 +135,16 @@
           <div id="buzzerStatusText" class="buzzer-status-text">Prépare-toi…</div>
           <div id="buzzerSubtext" class="buzzer-subtext">Le Parrain va ouvrir les buzzers</div>
 
+          <div id="playerProgressWrap" class="round-progress-wrap hidden" style="margin:0 auto 18px">
+            <div class="round-progress-meta">
+              <span id="playerProgressLabel">Temps pour buzzer</span>
+              <span id="playerProgressTime">0:00 / 0:30</span>
+            </div>
+            <div class="round-progress-track" style="height:10px">
+              <div id="playerProgressFill" class="round-progress-fill"></div>
+            </div>
+          </div>
+
           <div class="buzzer-wrap">
             <button id="buzzerBtn" class="buzzer-btn buzzer-btn--off" type="button" disabled>
               <span id="buzzerIcon" class="buzzer-icon">⏳</span>
@@ -145,16 +155,6 @@
 
           <div id="resultBanner" class="result-banner hidden"></div>
           <div id="revealedTrack" class="revealed-card hidden"></div>
-
-          <div id="playerProgressWrap" class="round-progress-wrap hidden">
-            <div class="round-progress-meta">
-              <span id="playerProgressLabel">Temps restant</span>
-              <span id="playerProgressTime">0:00 / 0:30</span>
-            </div>
-            <div class="round-progress-track">
-              <div id="playerProgressFill" class="round-progress-fill"></div>
-            </div>
-          </div>
         </div>
 
         <div id="teamBoardWrap" class="mini-board hidden">
@@ -188,11 +188,11 @@
     </section>
   </main>
 
-  <script src="js/engine.js"></script>
-  <script src="js/sound.js"></script>
-  <script src="js/fx.js"></script>
-  <script src="js/music.js"></script>
-  <script src="js/transport.js"></script>
-  <script src="js/player.js"></script>
+  <script src="js/engine.js?v=3"></script>
+  <script src="js/sound.js?v=3"></script>
+  <script src="js/fx.js?v=3"></script>
+  <script src="js/music.js?v=3"></script>
+  <script src="js/transport.js?v=3"></script>
+  <script src="js/player.js?v=3"></script>
 </body>
 </html>

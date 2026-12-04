@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=3" />
 </head>
 <body>
   <header class="topbar">
@@ -61,6 +61,16 @@
             <div id="spotlightSubtitle" style="color:var(--text-muted);font-weight:600">Prêt à démarrer</div>
             <div id="spotlightTitle" class="spotlight-name">En attente</div>
             <div id="spotlightExtra" style="color:var(--text-muted);font-size:0.92rem"></div>
+
+            <div id="adminProgressWrap" class="round-progress-wrap hidden">
+              <div class="round-progress-meta">
+                <span id="adminProgressLabel">Temps pour buzzer</span>
+                <span id="adminProgressTime">0:00 / 0:30</span>
+              </div>
+              <div class="round-progress-track">
+                <div id="adminProgressFill" class="round-progress-fill"></div>
+              </div>
+            </div>
 
             <!-- Judge Buttons -->
             <div id="judgeRow" class="judge-row hidden">
@@ -213,13 +223,13 @@
     </div>
   </main>
 
-  <script src="js/engine.js"></script>
-  <script src="js/sound.js"></script>
-  <script src="js/fx.js"></script>
-  <script src="js/qrcode.min.js"></script>
-  <script src="js/qr-helper.js"></script>
-  <script src="js/music.js"></script>
-  <script src="js/transport.js"></script>
-  <script src="js/admin.js"></script>
+  <script src="js/engine.js?v=3"></script>
+  <script src="js/sound.js?v=3"></script>
+  <script src="js/fx.js?v=3"></script>
+  <script src="js/qrcode.min.js?v=3"></script>
+  <script src="js/qr-helper.js?v=3"></script>
+  <script src="js/music.js?v=3"></script>
+  <script src="js/transport.js?v=3"></script>
+  <script src="js/admin.js?v=3"></script>
 </body>
 </html>
