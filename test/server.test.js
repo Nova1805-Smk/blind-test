@@ -9,14 +9,14 @@ describe('BlindTestEngine', () => {
   it('handles player join, duplicate pseudo check, and score-preserving reconnect', () => {
     const game = BlindTestEngine.createGame();
 
-    const j1 = game.joinPlayer({ pseudo: '  Nana  ' });
+    const j1 = game.joinPlayer({ pseudo: '  Anniv  ' });
     assert.equal(j1.ok, true);
-    assert.equal(j1.player.pseudo, 'Nana');
+    assert.equal(j1.player.pseudo, 'Anniv');
 
-    const dup = game.joinPlayer({ pseudo: 'nana' });
+    const dup = game.joinPlayer({ pseudo: 'anniv' });
     assert.equal(dup.ok, false);
 
-    // Give Nana a point, disconnect, and reclaim
+    // Give Anniv a point, disconnect, and reclaim
     game.startGame();
     game.armBuzzer();
     game.buzz({ playerId: j1.player.id, roundId: game.state.roundId });
@@ -24,7 +24,7 @@ describe('BlindTestEngine', () => {
     assert.equal(game.state.players.get(j1.player.id).score, 1);
 
     game.setConnected(j1.player.id, false);
-    const rec = game.joinPlayer({ pseudo: 'Nana' });
+    const rec = game.joinPlayer({ pseudo: 'Anniv' });
     assert.equal(rec.ok, true);
     assert.equal(rec.reconnected, true);
     assert.equal(rec.player.id, j1.player.id);
@@ -112,7 +112,7 @@ describe('BlindTestEngine', () => {
     });
 
     const p1 = game.joinPlayer({
-      pseudo: 'Nana',
+      pseudo: 'Anniv',
       teamId: 'famiglia',
       buzzerStyle: 'crimson',
       buzzerSound: 'jazz'
@@ -359,7 +359,7 @@ describe('HTTP + SSE Server Handler', () => {
 
       // Players join with custom buzzer & team
       const j1 = await jsonReq(srv.server, '/api/join', 'POST', {
-        pseudo: 'Nana',
+        pseudo: 'Anniv',
         teamId: 'famiglia',
         buzzerStyle: 'crimson',
         buzzerSound: 'jazz'
@@ -425,8 +425,8 @@ describe('HTTP + SSE Server Handler', () => {
         correct: true
       });
       assert.equal(judgeRes.status, 200);
-      const nana = judgeRes.data.state.players.find((p) => p.id === j1.data.player.id);
-      assert.equal(nana.score, 1);
+      const annivPlayer = judgeRes.data.state.players.find((p) => p.id === j1.data.player.id);
+      assert.equal(annivPlayer.score, 1);
     } finally {
       srv.server.close();
     }

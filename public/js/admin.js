@@ -110,8 +110,8 @@
     gateTitle.textContent = 'Ouvrir la salle';
     gateSubtitle.textContent = 'Entre le code de la salle.';
     gateLabel.textContent = 'Code de la salle';
-    gateInput.value = cfg.roomCode || 'NANA';
-    gateInput.placeholder = 'Ex: NANA';
+    gateInput.value = cfg.roomCode || 'ANNIV';
+    gateInput.placeholder = 'Ex: ANNIV';
     gateBtn.textContent = 'Ouvrir →';
   }
 

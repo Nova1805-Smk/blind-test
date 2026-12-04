@@ -124,7 +124,7 @@
       roomInput.value = cfg.roomCode;
     } else {
       roomField.classList.remove('hidden');
-      roomInput.value = cfg.roomCode || 'NANA';
+      roomInput.value = cfg.roomCode || 'ANNIV';
     }
   }
 

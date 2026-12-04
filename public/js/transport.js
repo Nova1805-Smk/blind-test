@@ -25,7 +25,7 @@
       return {
         mode: 'p2p',
         serverUrl: '',
-        roomCode: (roomParam || 'NANA').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12) || 'NANA'
+        roomCode: (roomParam || 'ANNIV').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12) || 'ANNIV'
       };
     }
 
@@ -38,14 +38,14 @@
       /^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
 
     if (host.endsWith('github.io') || root.location.protocol === 'file:') {
-      return { mode: 'p2p', serverUrl: '', roomCode: 'NANA' };
+      return { mode: 'p2p', serverUrl: '', roomCode: 'ANNIV' };
     }
 
     if (isLocalHost || root.location.protocol === 'http:' || root.location.protocol === 'https:') {
       return { mode: 'server', serverUrl: '', roomCode: '' };
     }
 
-    return { mode: 'p2p', serverUrl: '', roomCode: 'NANA' };
+    return { mode: 'p2p', serverUrl: '', roomCode: 'ANNIV' };
   }
 
   function loadPeerJs() {
@@ -183,7 +183,7 @@
 
   // ==================== P2P TRANSPORT (PEERJS / GITHUB PAGES) ====================
   function createP2PTransport(config) {
-    let roomCode = config.roomCode || 'NANA';
+    let roomCode = config.roomCode || 'ANNIV';
     let peer = null;
     let hostConn = null;
     const clientConns = new Map(); // conn -> { playerId }
@@ -318,7 +318,7 @@
 
     async function startAdminHost(newRoomCode) {
       if (newRoomCode) {
-        roomCode = newRoomCode.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12) || 'NANA';
+        roomCode = newRoomCode.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12) || 'ANNIV';
       }
       disconnect();
       onStatusCb('connecting');
@@ -391,7 +391,7 @@
 
     async function connectToHost(targetRoomCode) {
       if (targetRoomCode) {
-        roomCode = targetRoomCode.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12) || 'NANA';
+        roomCode = targetRoomCode.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12) || 'ANNIV';
       }
       disconnect();
       onStatusCb('connecting');
