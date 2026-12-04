@@ -49,7 +49,7 @@
   <!-- Main Admin Console -->
   <main id="viewAdmin" class="admin-shell hidden">
     <div class="admin-grid">
-      <!-- LEFT: GAME CONTROL, TEAMS & PLAYLIST -->
+      <!-- LEFT: GAME CONTROL, AUDIO DECK (DEEZER + MP3) & TEAMS -->
       <div class="stack">
         <section class="card">
           <div class="card-title">
@@ -86,6 +86,75 @@
           </div>
         </section>
 
+        <!-- Régie Audio: Deezer Live + MP3 Perso -->
+        <section class="card">
+          <div class="card-title">
+            <span>🎧 Régie Audio (Deezer & MP3 Perso)</span>
+            <span id="deckCountBadge" class="badge-mode">0 piste</span>
+          </div>
+
+          <!-- Deezer Playlist Import -->
+          <div class="field" style="margin-bottom:12px">
+            <label for="deezerUrlInput">Lien playlist Deezer publique (extraits 30s + titres en direct)</label>
+            <div class="url-copy-row">
+              <input id="deezerUrlInput" class="input" type="text" placeholder="https://www.deezer.com/fr/playlist/1313621735" />
+              <button id="btnLoadDeezer" class="btn btn-primary btn-sm" type="button">Charger</button>
+            </div>
+            <div id="deezerStatus" style="font-size:0.8rem;color:var(--text-muted);margin-top:6px"></div>
+          </div>
+
+          <!-- Local MP3 Upload / Drop -->
+          <label id="mp3DropZone" class="file-drop-zone" for="mp3FilesInput">
+            <span style="font-size:1.35rem">📁</span>
+            <span style="font-weight:700;font-size:0.9rem;color:var(--gold-light)">Importer ou glisser des MP3 / WAV perso</span>
+            <span style="font-size:0.78rem;color:var(--text-muted)">Les noms des fichiers deviennent automatiquement les titres secrets</span>
+            <input id="mp3FilesInput" type="file" accept="audio/*" multiple class="hidden" />
+          </label>
+
+          <!-- Audio Deck Controls -->
+          <div id="deckPlayerBox" class="deck-player hidden">
+            <div class="deck-now">
+              <img id="deckCover" class="deck-cover hidden" alt="Pochette" />
+              <div style="min-width:0;flex:1">
+                <div id="deckTrackTitle" style="font-weight:800;color:var(--gold-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Aucune piste</div>
+                <div id="deckTrackSub" style="font-size:0.78rem;color:var(--text-muted)">0:00 / 0:00</div>
+              </div>
+              <button id="btnPlayArm" class="btn btn-cyan btn-sm" type="button" title="Jouer l'extrait et ouvrir le buzzer">▶ Lancer + Buzzer</button>
+            </div>
+
+            <input id="deckProgress" class="deck-progress" type="range" min="0" max="100" value="0" />
+
+            <div class="deck-controls">
+              <button id="btnDeckPlay" class="btn btn-primary btn-sm" type="button">▶ Play</button>
+              <button id="btnDeckNext" class="btn btn-secondary btn-sm" type="button">⏭ Suivante</button>
+              <button id="btnDeckShuffle" class="btn btn-secondary btn-sm" type="button">🔀 Mélanger</button>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;color:var(--text-muted);margin-left:auto;cursor:pointer">
+                <input id="chkAutoPause" type="checkbox" checked /> Pause auto au buzz
+              </label>
+            </div>
+
+            <div id="deckList" class="deck-list"></div>
+          </div>
+
+          <!-- Manual Secret Title Override -->
+          <div class="field" style="margin-top:14px;margin-bottom:6px">
+            <label for="currentTrackInput">Titre secret de la manche en cours</label>
+            <div class="url-copy-row">
+              <input id="currentTrackInput" class="input" type="text" placeholder="Ex: Frank Sinatra - Fly Me To The Moon" />
+              <button id="btnNextFromList" class="btn btn-secondary btn-sm" type="button" title="Prendre la ligne suivante du pense-bête">Suivante ⬇</button>
+            </div>
+          </div>
+
+          <details>
+            <summary style="cursor:pointer;color:var(--text-muted);font-size:0.84rem;font-weight:600">
+              📋 Pense-bête texte manuel (1 titre par ligne)
+            </summary>
+            <div style="margin-top:8px">
+              <textarea id="playlistBox" class="playlist-textarea" placeholder="Céline Dion - Pour que tu m'aimes encore&#10;Daft Punk - Get Lucky&#10;ABBA - Dancing Queen"></textarea>
+            </div>
+          </details>
+        </section>
+
         <!-- Team Mode Card -->
         <section class="card">
           <div class="card-title">
@@ -115,30 +184,6 @@
               <button id="btnSaveTeams" class="btn btn-primary btn-sm" type="button">Enregistrer les noms</button>
             </div>
           </div>
-        </section>
-
-        <!-- Optional Playlist / Secret Track Helper -->
-        <section class="card">
-          <div class="card-title">
-            <span>🎵 Pense-bête / Titre de la manche <small style="color:var(--text-muted);font-weight:500;font-family:'Plus Jakarta Sans',sans-serif">(facultatif)</small></span>
-          </div>
-
-          <div class="field" style="margin-bottom:10px">
-            <label for="currentTrackInput">Titre en cours (caché aux joueurs jusqu’à révélation)</label>
-            <div class="url-copy-row">
-              <input id="currentTrackInput" class="input" type="text" placeholder="Ex: Frank Sinatra - Fly Me To The Moon" />
-              <button id="btnNextFromList" class="btn btn-secondary btn-sm" type="button" title="Prendre la ligne suivante de la liste">Suivante ⬇</button>
-            </div>
-          </div>
-
-          <details>
-            <summary style="cursor:pointer;color:var(--text-muted);font-size:0.86rem;font-weight:600">
-              📋 Coller une liste de titres à l’avance (1 par ligne)
-            </summary>
-            <div style="margin-top:10px">
-              <textarea id="playlistBox" class="playlist-textarea" placeholder="Céline Dion - Pour que tu m'aimes encore&#10;Daft Punk - Get Lucky&#10;ABBA - Dancing Queen"></textarea>
-            </div>
-          </details>
         </section>
       </div>
 
@@ -174,14 +219,19 @@
           </div>
           <div class="share-box">
             <div id="qrFrame" class="qr-frame">
-              <span style="color:#333;font-size:0.85rem">Chargement QR…</span>
+              <span style="color:#333;font-size:0.85rem">Génération QR…</span>
             </div>
             <div id="shareHint" style="font-size:0.86rem;color:var(--text-muted)">
-              Scanne ce QR code ou partage le lien ci-dessous :
+              Scanne ce QR code ou partage directement :
             </div>
             <div class="url-copy-row">
               <input id="shareUrlInput" class="input" type="text" readonly />
               <button id="btnCopyUrl" class="btn btn-primary btn-sm" type="button">Copier</button>
+            </div>
+            <div class="share-actions-grid">
+              <button id="btnNativeShare" class="btn btn-secondary btn-sm" type="button">📤 AirDrop / Snap / Partager</button>
+              <a id="btnWhatsappShare" class="btn btn-secondary btn-sm" target="_blank" rel="noopener" style="text-decoration:none">💬 WhatsApp</a>
+              <button id="btnDownloadQr" class="btn btn-secondary btn-sm" type="button" style="grid-column:span 2">📥 Télécharger le QR Code (PNG)</button>
             </div>
           </div>
         </section>
@@ -191,6 +241,10 @@
 
   <script src="js/engine.js"></script>
   <script src="js/sound.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/qrcode.min.js"></script>
+  <script src="js/qr-helper.js"></script>
+  <script src="js/music.js"></script>
   <script src="js/transport.js"></script>
   <script src="js/admin.js"></script>
 </body>

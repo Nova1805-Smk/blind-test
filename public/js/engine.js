@@ -21,7 +21,7 @@
     { id: 'sapphire', name: 'Diamant Bleu', icon: '💎', color: '#38BDF8' }
   ];
 
-  const BUZZER_SOUND_IDS = ['bell', 'snap', 'horn', 'jazz', 'laser'];
+  const BUZZER_SOUND_IDS = ['bell', 'snap', 'horn', 'jazz', 'laser', 'custom'];
 
   const DEFAULT_TEAMS = [
     { id: 'famiglia', name: 'La Famiglia', color: '#DC2626', emblem: '🌹' },
@@ -43,7 +43,9 @@
       lockedPlayerIds: [],
       lastResult: null,
       currentTrack: '',
+      currentCover: null,
       revealedTrack: null,
+      revealedCover: null,
       autoRevealOnCorrect: true,
       armedAt: null,
       colorIndex: 0
@@ -60,6 +62,13 @@
 
     function sanitizeSound(raw) {
       return BUZZER_SOUND_IDS.includes(raw) ? raw : 'bell';
+    }
+
+    function sanitizeCustomAudio(raw) {
+      if (typeof raw !== 'string') return null;
+      if (!raw.startsWith('data:audio/')) return null;
+      if (raw.length > 320 * 1024) return null; // ~230 KB binary max for realtime sync
+      return raw;
     }
 
     function sanitizeTeamId(raw) {
@@ -93,7 +102,7 @@
       return 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
     }
 
-    function joinPlayer({ playerId, pseudo, teamId, buzzerStyle, buzzerSound } = {}) {
+    function joinPlayer({ playerId, pseudo, teamId, buzzerStyle, buzzerSound, buzzerCustomAudio } = {}) {
       const cleanPseudo = sanitizePseudo(pseudo);
       if (!cleanPseudo) {
         return { ok: false, error: 'Entre un pseudo valide.' };
@@ -102,6 +111,7 @@
       const lower = cleanPseudo.toLowerCase();
       const style = sanitizeStyle(buzzerStyle);
       const sound = sanitizeSound(buzzerSound);
+      const customAudio = sanitizeCustomAudio(buzzerCustomAudio);
 
       // Reconnect by explicit playerId
       if (playerId && state.players.has(playerId)) {
@@ -115,12 +125,13 @@
         existing.connected = true;
         if (buzzerStyle) existing.buzzerStyle = style;
         if (buzzerSound) existing.buzzerSound = sound;
+        if (customAudio) existing.buzzerCustomAudio = customAudio;
         if (teamId && state.teams.some((t) => t.id === teamId)) {
           existing.teamId = teamId;
         } else if (!existing.teamId || !state.teams.some((t) => t.id === existing.teamId)) {
           existing.teamId = sanitizeTeamId(null);
         }
-        return { ok: true, player: { ...existing }, reconnected: true };
+        return { ok: true, player: { ...existing, buzzerCustomAudio: undefined }, reconnected: true };
       }
 
       // Check pseudo collision or reclaim disconnected slot
@@ -130,10 +141,11 @@
             p.connected = true;
             if (buzzerStyle) p.buzzerStyle = style;
             if (buzzerSound) p.buzzerSound = sound;
+            if (customAudio) p.buzzerCustomAudio = customAudio;
             if (teamId && state.teams.some((t) => t.id === teamId)) {
               p.teamId = teamId;
             }
-            return { ok: true, player: { ...p }, reconnected: true };
+            return { ok: true, player: { ...p, buzzerCustomAudio: undefined }, reconnected: true };
           }
           return { ok: false, error: 'Ce pseudo est déjà pris ! Choisis-en un autre.' };
         }
@@ -152,13 +164,14 @@
         teamId: sanitizeTeamId(teamId),
         buzzerStyle: style,
         buzzerSound: sound,
+        buzzerCustomAudio: customAudio,
         joinedAt: Date.now()
       };
       state.players.set(id, player);
-      return { ok: true, player: { ...player }, reconnected: false };
+      return { ok: true, player: { ...player, buzzerCustomAudio: undefined }, reconnected: false };
     }
 
-    function setPlayerPrefs(playerId, { teamId, buzzerStyle, buzzerSound } = {}) {
+    function setPlayerPrefs(playerId, { teamId, buzzerStyle, buzzerSound, buzzerCustomAudio } = {}) {
       const p = state.players.get(playerId);
       if (!p) return { ok: false, error: 'Joueur introuvable.' };
       if (teamId && state.teams.some((t) => t.id === teamId)) {
@@ -166,7 +179,10 @@
       }
       if (buzzerStyle) p.buzzerStyle = sanitizeStyle(buzzerStyle);
       if (buzzerSound) p.buzzerSound = sanitizeSound(buzzerSound);
-      return { ok: true, player: { ...p } };
+      if (buzzerCustomAudio !== undefined) {
+        p.buzzerCustomAudio = sanitizeCustomAudio(buzzerCustomAudio);
+      }
+      return { ok: true, player: { ...p, buzzerCustomAudio: undefined } };
     }
 
     function configureTeams({ enabled, teams } = {}) {
@@ -210,13 +226,17 @@
       return { ok: true };
     }
 
-    function armBuzzer({ rebound = false, trackLabel } = {}) {
+    function armBuzzer({ rebound = false, trackLabel, trackCover } = {}) {
       if (!rebound) {
         state.round += 1;
         state.lockedPlayerIds = [];
         state.revealedTrack = null;
+        state.revealedCover = null;
         if (typeof trackLabel === 'string') {
           state.currentTrack = trackLabel.trim();
+        }
+        if (trackCover !== undefined) {
+          state.currentCover = typeof trackCover === 'string' && trackCover ? trackCover : null;
         }
       }
       state.roundId += 1;
@@ -241,7 +261,7 @@
       return { ok: true };
     }
 
-    function buildBuzzEntry(player, ts, deltaMs) {
+    function buildBuzzEntry(player, ts, deltaMs, includeAudio = false) {
       const team = state.teamMode ? getTeamById(player.teamId) : null;
       return {
         playerId: player.id,
@@ -252,6 +272,7 @@
         teamEmblem: team ? team.emblem : null,
         buzzerStyle: player.buzzerStyle,
         buzzerSound: player.buzzerSound,
+        buzzerCustomAudio: includeAudio ? player.buzzerCustomAudio : null,
         buzzedAt: ts,
         deltaMs
       };
@@ -278,8 +299,8 @@
       const ts = typeof now === 'number' ? now : Date.now();
 
       if (state.buzzQueue.length === 0) {
-        const entry = buildBuzzEntry(player, ts, 0);
-        state.buzzQueue.push(entry);
+        const entry = buildBuzzEntry(player, ts, 0, true);
+        state.buzzQueue.push({ ...entry, buzzerCustomAudio: null });
         state.winner = { ...entry };
         state.phase = 'buzzed';
         return { ok: true, isFirst: true, entry };
@@ -287,7 +308,7 @@
 
       const firstTs = state.buzzQueue[0].buzzedAt;
       const deltaMs = Math.max(1, ts - firstTs);
-      const entry = buildBuzzEntry(player, ts, deltaMs);
+      const entry = buildBuzzEntry(player, ts, deltaMs, false);
       state.buzzQueue.push(entry);
       return { ok: true, isFirst: false, entry };
     }
@@ -307,6 +328,7 @@
         player.score += 1;
         if (state.autoRevealOnCorrect && state.currentTrack) {
           state.revealedTrack = state.currentTrack;
+          state.revealedCover = state.currentCover;
         }
         state.lastResult = {
           playerId: player.id,
@@ -317,7 +339,8 @@
           teamEmblem: team ? team.emblem : null,
           correct: true,
           points: 1,
-          trackLabel: state.revealedTrack
+          trackLabel: state.revealedTrack,
+          trackCover: state.revealedCover
         };
       } else {
         if (!state.lockedPlayerIds.includes(player.id)) {
@@ -332,7 +355,8 @@
           teamEmblem: team ? team.emblem : null,
           correct: false,
           points: 0,
-          trackLabel: null
+          trackLabel: null,
+          trackCover: null
         };
       }
 
@@ -343,6 +367,7 @@
     function skipRound({ reveal = false } = {}) {
       if (reveal && state.currentTrack) {
         state.revealedTrack = state.currentTrack;
+        state.revealedCover = state.currentCover;
       }
       state.buzzQueue = [];
       state.winner = null;
@@ -352,12 +377,15 @@
       return { ok: true };
     }
 
-    function setCurrentTrack(trackLabel) {
+    function setCurrentTrack(trackLabel, trackCover) {
       state.currentTrack = typeof trackLabel === 'string' ? trackLabel.trim() : '';
+      if (trackCover !== undefined) {
+        state.currentCover = typeof trackCover === 'string' && trackCover ? trackCover : null;
+      }
       return { ok: true };
     }
 
-    function revealTrack(trackLabel) {
+    function revealTrack(trackLabel, trackCover) {
       const label = typeof trackLabel === 'string' && trackLabel.trim()
         ? trackLabel.trim()
         : state.currentTrack;
@@ -365,10 +393,12 @@
         return { ok: false, error: 'Aucun titre à révéler.' };
       }
       state.revealedTrack = label;
+      state.revealedCover = (typeof trackCover === 'string' && trackCover) || state.currentCover;
       if (state.lastResult) {
         state.lastResult.trackLabel = label;
+        state.lastResult.trackCover = state.revealedCover;
       }
-      return { ok: true, revealedTrack: label };
+      return { ok: true, revealedTrack: label, revealedCover: state.revealedCover };
     }
 
     function adjustScore(playerId, delta) {
@@ -409,7 +439,9 @@
       state.lockedPlayerIds = [];
       state.lastResult = null;
       state.currentTrack = '';
+      state.currentCover = null;
       state.revealedTrack = null;
+      state.revealedCover = null;
       state.armedAt = null;
 
       if (keepPlayers) {
@@ -482,7 +514,8 @@
         winner: state.winner ? { ...state.winner } : null,
         lockedPlayerIds: [...state.lockedPlayerIds],
         lastResult: state.lastResult ? { ...state.lastResult } : null,
-        revealedTrack: state.revealedTrack
+        revealedTrack: state.revealedTrack,
+        revealedCover: state.revealedCover
       };
     }
 
@@ -490,6 +523,7 @@
       return {
         ...getPublicSnapshot(),
         currentTrack: state.currentTrack,
+        currentCover: state.currentCover,
         autoRevealOnCorrect: state.autoRevealOnCorrect
       };
     }

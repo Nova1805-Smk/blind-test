@@ -5,6 +5,7 @@
   const transport = window.BlindTestTransport.createTransport();
 
   const tvRoundTag = document.getElementById('tvRoundTag');
+  const tvGunContainer = document.getElementById('tvGunContainer');
   const tvEmoji = document.getElementById('tvEmoji');
   const tvTitle = document.getElementById('tvTitle');
   const tvSub = document.getElementById('tvSub');
@@ -18,8 +19,19 @@
   const tvUrlText = document.getElementById('tvUrlText');
 
   let lastTvBuzzKey = '';
+  let lastResultKey = '';
+  let tvGun = null;
 
-  // Allow clicking anywhere on TV display to unlock Web Audio API
+  if (window.Gun3D && tvGunContainer) {
+    window.Gun3D.mountRevolverHero(tvGunContainer, {
+      compact: true,
+      initialExplode: 0.45,
+      showLabels: false
+    }).then((ctrl) => {
+      tvGun = ctrl;
+    });
+  }
+
   document.addEventListener('click', () => {
     if (window.SoundFX) window.SoundFX.unlock();
   }, { once: true });
@@ -49,19 +61,9 @@
     }
 
     tvUrlText.textContent = url;
-    const script = document.createElement('script');
-    script.src = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js';
-    script.async = true;
-    script.onload = () => {
-      tvQrFrame.innerHTML = '';
-      const canvas = document.createElement('canvas');
-      tvQrFrame.appendChild(canvas);
-      window.QRCode.toCanvas(canvas, url, { width: 150, margin: 1 }, () => {});
-    };
-    script.onerror = () => {
-      tvQrFrame.innerHTML = '<span style="color:#222;font-size:0.8rem">QR indisponible hors-ligne</span>';
-    };
-    document.head.appendChild(script);
+    if (window.QrHelper) {
+      window.QrHelper.renderQrCanvas(tvQrFrame, url, 154);
+    }
   }
   initQr();
 
@@ -85,16 +87,28 @@
       tvEmoji.textContent = '🥃';
       tvTitle.textContent = 'Bienvenue au Speakeasy';
       tvSub.textContent = 'Rejoignez la table avec votre pseudo et choisissez votre buzzer !';
+      if (tvGun) {
+        tvGun.setExplode(0.55);
+        tvGun.setMood('idle');
+      }
     } else if (state.phase === 'waiting') {
       tvRoundTag.textContent = `Manche ${state.round || 1}`;
       tvEmoji.textContent = '⏳';
       tvTitle.textContent = 'Silence dans la salle…';
       tvSub.textContent = 'Le buzzer va s’ouvrir d’un instant à l’autre';
+      if (tvGun) {
+        tvGun.setExplode(0);
+        tvGun.setMood('idle');
+      }
     } else if (state.phase === 'armed') {
       tvRoundTag.textContent = `Manche ${state.round}`;
       tvEmoji.textContent = '⚡';
       tvTitle.textContent = 'BUZZEZ !';
       tvSub.textContent = 'Qui dégaine le plus vite ?';
+      if (tvGun) {
+        tvGun.setExplode(0);
+        tvGun.setMood('armed');
+      }
     } else if (state.phase === 'buzzed' && state.winner) {
       tvRoundTag.textContent = `Manche ${state.round}`;
       tvEmoji.textContent = state.winner.teamEmblem || '🔥';
@@ -107,7 +121,10 @@
       const buzzKey = `${state.roundId}:${state.winner.playerId}`;
       if (buzzKey !== lastTvBuzzKey) {
         lastTvBuzzKey = buzzKey;
-        if (window.SoundFX) window.SoundFX.buzzWin(state.winner.buzzerSound);
+        if (tvGun) tvGun.setMood('buzzed');
+        if (window.SoundFX) {
+          window.SoundFX.buzzWin(state.winner.buzzerSound, state.winner.buzzerCustomAudio);
+        }
       }
     } else if (state.phase === 'result' && state.lastResult) {
       const r = state.lastResult;
@@ -116,6 +133,13 @@
       tvEmoji.textContent = r.correct ? '🥂' : '❌';
       tvTitle.textContent = r.correct ? `+1 point pour ${r.pseudo}${teamSuffix} !` : `Raté pour ${r.pseudo}${teamSuffix} !`;
       tvSub.textContent = r.correct ? 'Magnifico !' : '0 point sur ce coup-là';
+
+      const resKey = `${state.roundId}:${r.playerId}:${r.correct}`;
+      if (resKey !== lastResultKey) {
+        lastResultKey = resKey;
+        if (r.correct && window.SpeakeasyFX) window.SpeakeasyFX.burstGold();
+      }
+      if (tvGun) tvGun.setMood('idle');
     } else if (state.phase === 'finished') {
       tvRoundTag.textContent = 'Fin de la soirée';
       tvEmoji.textContent = '👑';
@@ -125,6 +149,9 @@
         ? `Victoire : ${topItem.name || topItem.pseudo} !`
         : 'Fin de partie';
       tvSub.textContent = 'Merci d’avoir joué au Speakeasy !';
+
+      if (tvGun) tvGun.setExplode(0.85);
+      if (window.SpeakeasyFX) window.SpeakeasyFX.victoryRain();
 
       tvPodium.classList.remove('hidden');
       const medals = ['🥇', '🥈', '🥉'];
@@ -139,7 +166,10 @@
     }
 
     if (state.revealedTrack) {
-      tvRevealed.textContent = `🎵 ${state.revealedTrack}`;
+      tvRevealed.innerHTML = `
+        ${state.revealedCover ? `<img class="revealed-cover" src="${escapeHtml(state.revealedCover)}" alt="Pochette" />` : ''}
+        <span>🎵 ${escapeHtml(state.revealedTrack)}</span>
+      `;
       tvRevealed.classList.remove('hidden');
     }
 

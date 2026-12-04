@@ -2,6 +2,8 @@
   'use strict';
 
   let audioCtx = null;
+  let activeCustomAudio = null;
+  let customAudioTimer = null;
   let muted = localStorage.getItem('bt_muted') === '1';
 
   const BUZZER_SOUNDS = [
@@ -9,7 +11,8 @@
     { id: 'snap', name: 'Tampon Mafia', icon: '🔫' },
     { id: 'horn', name: 'Klaxon Rétro', icon: '🎺' },
     { id: 'jazz', name: 'Accord Jazz', icon: '🎷' },
-    { id: 'laser', name: 'Sirène Don', icon: '🚨' }
+    { id: 'laser', name: 'Sirène Don', icon: '🚨' },
+    { id: 'custom', name: 'Mon MP3 Perso', icon: '🎵' }
   ];
 
   function getContext() {
@@ -110,6 +113,39 @@
     }
   }
 
+  function stopCustomAudio() {
+    if (customAudioTimer) {
+      clearTimeout(customAudioTimer);
+      customAudioTimer = null;
+    }
+    if (activeCustomAudio) {
+      try {
+        activeCustomAudio.pause();
+        activeCustomAudio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      activeCustomAudio = null;
+    }
+  }
+
+  function playCustomAudio(src, fallbackSound = 'bell', maxMs = 4000) {
+    if (muted || !src) {
+      if (!muted) playBuzz(fallbackSound);
+      return;
+    }
+    stopCustomAudio();
+    try {
+      const audio = new Audio(src);
+      audio.volume = 0.85;
+      activeCustomAudio = audio;
+      audio.play().catch(() => playBuzz(fallbackSound));
+      customAudioTimer = setTimeout(stopCustomAudio, maxMs);
+    } catch {
+      playBuzz(fallbackSound);
+    }
+  }
+
   const SoundFX = {
     BUZZER_SOUNDS,
     isMuted() {
@@ -118,18 +154,26 @@
     setMuted(next) {
       muted = Boolean(next);
       localStorage.setItem('bt_muted', muted ? '1' : '0');
+      if (muted) stopCustomAudio();
       return muted;
     },
     unlock() {
       getContext();
     },
     arm() {
+      stopCustomAudio();
       playTone({ freq: 440, duration: 0.11, type: 'triangle', gain: 0.14 });
       playTone({ freq: 659.25, duration: 0.16, type: 'triangle', gain: 0.15, delay: 0.08 });
     },
     playBuzz,
-    buzzWin(soundId) {
-      playBuzz(soundId || 'bell');
+    playCustomAudio,
+    stopCustomAudio,
+    buzzWin(soundId, customAudioSrc) {
+      if (soundId === 'custom' && customAudioSrc) {
+        playCustomAudio(customAudioSrc, 'bell');
+      } else {
+        playBuzz(soundId === 'custom' ? 'bell' : soundId || 'bell');
+      }
     },
     buzzOther() {
       playTone({ freq: 260, endFreq: 160, duration: 0.18, type: 'sine', gain: 0.1 });

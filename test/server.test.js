@@ -146,6 +146,36 @@ describe('BlindTestEngine', () => {
     game.setPlayerPrefs(p2.id, { teamId: 'famiglia' });
     assert.equal(game.state.players.get(p2.id).teamId, 'famiglia');
   });
+
+  it('stores custom buzzer audio cleanly and reveals cover only after validation', () => {
+    const game = BlindTestEngine.createGame();
+    const fakeAudio = 'data:audio/mp3;base64,SUQzBAAAAAA=';
+    const p1 = game.joinPlayer({
+      pseudo: 'Mimi',
+      buzzerSound: 'custom',
+      buzzerCustomAudio: fakeAudio
+    }).player;
+
+    // Must not expose custom audio in public players array
+    const lobbySnap = game.getPublicSnapshot();
+    assert.equal('buzzerCustomAudio' in lobbySnap.players[0], false);
+
+    game.startGame();
+    const armed = game.armBuzzer({
+      trackLabel: 'Daft Punk - Instant Crush',
+      trackCover: 'https://cdn-images.dzcdn.net/cover.jpg'
+    });
+    assert.equal(game.getPublicSnapshot().revealedCover, null);
+
+    const buzzRes = game.buzz({ playerId: p1.id, roundId: armed.roundId, now: 1200 });
+    assert.equal(buzzRes.entry.buzzerSound, 'custom');
+    assert.equal(buzzRes.entry.buzzerCustomAudio, fakeAudio);
+
+    game.judgeAnswer({ correct: true });
+    const postSnap = game.getPublicSnapshot();
+    assert.equal(postSnap.revealedTrack, 'Daft Punk - Instant Crush');
+    assert.equal(postSnap.revealedCover, 'https://cdn-images.dzcdn.net/cover.jpg');
+  });
 });
 
 describe('HTTP + SSE Server Handler', () => {

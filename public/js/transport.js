@@ -158,11 +158,15 @@
           return { ok: false };
         }
       },
-      async join({ playerId, pseudo, teamId, buzzerStyle, buzzerSound }) {
-        return postJson('/api/join', { playerId, pseudo, teamId, buzzerStyle, buzzerSound });
+      async join({ playerId, pseudo, teamId, buzzerStyle, buzzerSound, buzzerCustomAudio }) {
+        return postJson('/api/join', {
+          playerId, pseudo, teamId, buzzerStyle, buzzerSound, buzzerCustomAudio
+        });
       },
-      async updatePrefs({ playerId, teamId, buzzerStyle, buzzerSound }) {
-        return postJson('/api/prefs', { playerId, teamId, buzzerStyle, buzzerSound });
+      async updatePrefs({ playerId, teamId, buzzerStyle, buzzerSound, buzzerCustomAudio }) {
+        return postJson('/api/prefs', {
+          playerId, teamId, buzzerStyle, buzzerSound, buzzerCustomAudio
+        });
       },
       async buzz({ playerId, roundId }) {
         return postJson('/api/buzz', { playerId, roundId });
@@ -229,7 +233,8 @@
           pseudo: data.pseudo,
           teamId: data.teamId,
           buzzerStyle: data.buzzerStyle,
-          buzzerSound: data.buzzerSound
+          buzzerSound: data.buzzerSound,
+          buzzerCustomAudio: data.buzzerCustomAudio
         });
         if (result.ok) {
           meta.playerId = result.player.id;
@@ -250,7 +255,8 @@
         const result = game.setPlayerPrefs(data.playerId, {
           teamId: data.teamId,
           buzzerStyle: data.buzzerStyle,
-          buzzerSound: data.buzzerSound
+          buzzerSound: data.buzzerSound,
+          buzzerCustomAudio: data.buzzerCustomAudio
         });
         conn.send({
           type: 'ack',
@@ -488,14 +494,18 @@
       },
       startAdminHost,
       connectToHost,
-      async join({ playerId, pseudo, teamId, buzzerStyle, buzzerSound, room }) {
+      async join({ playerId, pseudo, teamId, buzzerStyle, buzzerSound, buzzerCustomAudio, room }) {
         if (room && (!hostConn || !hostConn.open || room.toUpperCase() !== roomCode)) {
           await connectToHost(room);
         }
-        return sendRequest('join', { playerId, pseudo, teamId, buzzerStyle, buzzerSound });
+        return sendRequest('join', {
+          playerId, pseudo, teamId, buzzerStyle, buzzerSound, buzzerCustomAudio
+        });
       },
-      async updatePrefs({ playerId, teamId, buzzerStyle, buzzerSound }) {
-        return sendRequest('prefs', { playerId, teamId, buzzerStyle, buzzerSound });
+      async updatePrefs({ playerId, teamId, buzzerStyle, buzzerSound, buzzerCustomAudio }) {
+        return sendRequest('prefs', {
+          playerId, teamId, buzzerStyle, buzzerSound, buzzerCustomAudio
+        });
       },
       async buzz({ playerId, roundId }) {
         return sendRequest('buzz', { playerId, roundId });
@@ -508,7 +518,11 @@
             result = game.startGame();
             break;
           case 'arm':
-            result = game.armBuzzer({ rebound: Boolean(payload.rebound), trackLabel: payload.trackLabel });
+            result = game.armBuzzer({
+              rebound: Boolean(payload.rebound),
+              trackLabel: payload.trackLabel,
+              trackCover: payload.trackCover
+            });
             break;
           case 'judge':
             result = game.judgeAnswer({ correct: Boolean(payload.correct) });
@@ -520,10 +534,10 @@
             result = game.skipRound({ reveal: Boolean(payload.reveal) });
             break;
           case 'setTrack':
-            result = game.setCurrentTrack(payload.trackLabel);
+            result = game.setCurrentTrack(payload.trackLabel, payload.trackCover);
             break;
           case 'reveal':
-            result = game.revealTrack(payload.trackLabel);
+            result = game.revealTrack(payload.trackLabel, payload.trackCover);
             break;
           case 'adjustScore':
             result = game.adjustScore(payload.playerId, payload.delta);

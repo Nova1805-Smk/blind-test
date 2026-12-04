@@ -16,11 +16,18 @@
   const pseudoInput = document.getElementById('pseudoInput');
   const joinBtn = document.getElementById('joinBtn');
 
+  const gunHeroContainer = document.getElementById('gunHeroContainer');
+  const gunExplodeSlider = document.getElementById('gunExplodeSlider');
+  const gunExplodeToggle = document.getElementById('gunExplodeToggle');
+
   const loginTeamField = document.getElementById('loginTeamField');
   const loginTeamGrid = document.getElementById('loginTeamGrid');
   const stylePickerGrid = document.getElementById('stylePickerGrid');
   const soundSelect = document.getElementById('soundSelect');
   const testSoundBtn = document.getElementById('testSoundBtn');
+  const customSoundBox = document.getElementById('customSoundBox');
+  const customSoundInput = document.getElementById('customSoundInput');
+  const customSoundStatus = document.getElementById('customSoundStatus');
 
   const connStatus = document.getElementById('connStatus');
   const connStatusText = document.getElementById('connStatusText');
@@ -60,10 +67,42 @@
   let currentState = null;
   let lastSoundKey = '';
   let buzzInFlight = false;
+  let gunController = null;
 
   let selectedStyle = localStorage.getItem('bt_pref_style') || 'gold';
   let selectedSound = localStorage.getItem('bt_pref_sound') || 'bell';
   let selectedTeamId = localStorage.getItem('bt_pref_team') || '';
+  let customLocalPlayUrl = null;
+  let customSharedDataUrl = null;
+
+  // Initialize 3D Exploded Revolver Hero
+  if (window.Gun3D && gunHeroContainer) {
+    window.Gun3D.mountRevolverHero(gunHeroContainer, {
+      initialExplode: 0.18,
+      scrollExplode: true,
+      showLabels: true
+    }).then((ctrl) => {
+      gunController = ctrl;
+    });
+
+    if (gunExplodeSlider) {
+      gunExplodeSlider.addEventListener('input', () => {
+        const val = Number(gunExplodeSlider.value) / 100;
+        if (gunController) gunController.setExplode(val, true);
+      });
+    }
+
+    if (gunExplodeToggle) {
+      let exploded = false;
+      gunExplodeToggle.addEventListener('click', () => {
+        exploded = !exploded;
+        const val = exploded ? 1 : 0;
+        if (gunExplodeSlider) gunExplodeSlider.value = String(val * 100);
+        gunExplodeToggle.textContent = exploded ? 'Assembler' : 'Décomposer';
+        if (gunController) gunController.setExplode(val, true);
+      });
+    }
+  }
 
   // Mute button
   function updateMuteUI() {
@@ -96,7 +135,7 @@
   }
   renderStylePicker();
 
-  // Render Sound Select
+  // Render Sound Select + Custom MP3 support
   window.SoundFX.BUZZER_SOUNDS.forEach((s) => {
     const opt = document.createElement('option');
     opt.value = s.id;
@@ -105,16 +144,48 @@
     soundSelect.appendChild(opt);
   });
 
+  function syncCustomBoxVisibility() {
+    customSoundBox.classList.toggle('hidden', soundSelect.value !== 'custom');
+  }
+  syncCustomBoxVisibility();
+
   soundSelect.addEventListener('change', () => {
     selectedSound = soundSelect.value;
     localStorage.setItem('bt_pref_sound', selectedSound);
+    syncCustomBoxVisibility();
     window.SoundFX.unlock();
-    window.SoundFX.playBuzz(selectedSound);
+    window.SoundFX.buzzWin(selectedSound, customLocalPlayUrl || customSharedDataUrl);
   });
 
   testSoundBtn.addEventListener('click', () => {
     window.SoundFX.unlock();
-    window.SoundFX.playBuzz(soundSelect.value);
+    window.SoundFX.buzzWin(soundSelect.value, customLocalPlayUrl || customSharedDataUrl);
+  });
+
+  customSoundInput.addEventListener('change', () => {
+    const file = customSoundInput.files && customSoundInput.files[0];
+    if (!file) return;
+
+    if (customLocalPlayUrl) {
+      try { URL.revokeObjectURL(customLocalPlayUrl); } catch {}
+    }
+    customLocalPlayUrl = URL.createObjectURL(file);
+    customSharedDataUrl = null;
+
+    if (file.size <= 220 * 1024) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string' && reader.result.length <= 320 * 1024) {
+          customSharedDataUrl = reader.result;
+          customSoundStatus.textContent = `✓ "${file.name}" prêt (joué ici et sur l’écran Admin/TV !)`;
+        } else {
+          customSoundStatus.textContent = `✓ "${file.name}" prêt (joué sur ton téléphone)`;
+        }
+      };
+      reader.readAsDataURL(file);
+    } else {
+      customSoundStatus.textContent = `✓ "${file.name}" prêt (> 220 Ko : joué sur ton téléphone)`;
+    }
   });
 
   function renderTeamSelector(container, teams, activeTeamId, onSelect) {
@@ -133,7 +204,6 @@
     });
   }
 
-  // Show room code input in P2P mode when not already supplied in URL
   if (cfg.mode === 'p2p') {
     const params = new URLSearchParams(window.location.search);
     if (params.get('room')) {
@@ -199,7 +269,6 @@
     }
   }
 
-  // Pre-fetch game mode so team picker shows on login screen when teamMode is ON
   if (cfg.mode === 'server') {
     transport.getPublicState().then((res) => {
       if (res && res.ok && res.state) {
@@ -223,7 +292,7 @@
     loginError.classList.add('hidden');
   }
 
-  async function doJoin({ playerId, pseudo, room, teamId, buzzerStyle, buzzerSound }) {
+  async function doJoin({ playerId, pseudo, room, teamId, buzzerStyle, buzzerSound, buzzerCustomAudio }) {
     hideLoginError();
     joinBtn.disabled = true;
     joinBtn.textContent = 'Entrée dans le club…';
@@ -235,7 +304,8 @@
         room,
         teamId,
         buzzerStyle,
-        buzzerSound
+        buzzerSound,
+        buzzerCustomAudio
       });
       if (!res.ok) {
         showLoginError(res.error || 'Impossible de rejoindre la partie.');
@@ -291,11 +361,11 @@
       room,
       teamId: selectedTeamId || undefined,
       buzzerStyle: selectedStyle,
-      buzzerSound: soundSelect.value
+      buzzerSound: soundSelect.value,
+      buzzerCustomAudio: soundSelect.value === 'custom' ? customSharedDataUrl : null
     });
   });
 
-  // Trigger buzz
   async function triggerBuzz() {
     if (!myPlayer || !currentState || buzzInFlight) return;
     if (currentState.phase !== 'armed') return;
@@ -410,7 +480,8 @@
       window.SoundFX.arm();
     } else if (state.phase === 'buzzed' && state.winner) {
       if (state.winner.playerId === me.id) {
-        window.SoundFX.buzzWin(state.winner.buzzerSound || me.buzzerSound);
+        const audioToPlay = customLocalPlayUrl || state.winner.buzzerCustomAudio || customSharedDataUrl;
+        window.SoundFX.buzzWin(state.winner.buzzerSound || me.buzzerSound, audioToPlay);
         if (navigator.vibrate) navigator.vibrate([120, 40, 180]);
       } else {
         window.SoundFX.buzzOther();
@@ -418,11 +489,15 @@
     } else if (state.phase === 'result' && state.lastResult) {
       if (state.lastResult.correct) {
         window.SoundFX.correct();
+        if (state.lastResult.playerId === me.id && window.SpeakeasyFX) {
+          window.SpeakeasyFX.burstGold();
+        }
       } else {
         window.SoundFX.wrong();
       }
     } else if (state.phase === 'finished') {
       window.SoundFX.victory();
+      if (window.SpeakeasyFX) window.SpeakeasyFX.victoryRain();
     }
   }
 
@@ -483,7 +558,6 @@
       return;
     }
 
-    // Active buzzer stages
     const isLocked = state.lockedPlayerIds.includes(me.id);
     const myBuzz = state.buzzQueue.find((b) => b.playerId === me.id);
 
@@ -540,7 +614,10 @@
     }
 
     if (state.revealedTrack) {
-      revealedTrack.textContent = `🎵 Titre : ${state.revealedTrack}`;
+      revealedTrack.innerHTML = `
+        ${state.revealedCover ? `<img class="revealed-cover" src="${escapeHtml(state.revealedCover)}" alt="Pochette" />` : ''}
+        <span>🎵 ${escapeHtml(state.revealedTrack)}</span>
+      `;
       revealedTrack.classList.remove('hidden');
     }
 
@@ -562,7 +639,6 @@
       .replace(/"/g, '&quot;');
   }
 
-  // Auto-reconnect on refresh if sessionStorage has player info
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
     if (saved && saved.pseudo) {

@@ -205,6 +205,32 @@ function createServer(options = {}) {
       return;
     }
 
+    // Deezer playlist proxy (resolves short links & CORS in server mode)
+    if (req.method === 'GET' && pathname === '/api/deezer/playlist') {
+      const rawUrl = urlObj.searchParams.get('url') || urlObj.searchParams.get('id') || '';
+      try {
+        let playlistId = (/playlist\/(\d+)/.exec(rawUrl) || /^(\d+)$/.exec(rawUrl.trim()) || [])[1];
+        if (!playlistId && /^https?:\/\/(link\.deezer\.com|dzr\.page\.link|deezer\.page\.link)\//i.test(rawUrl)) {
+          const redirectRes = await fetch(rawUrl, { method: 'GET', redirect: 'follow' });
+          playlistId = (/playlist\/(\d+)/.exec(redirectRes.url) || [])[1];
+        }
+        if (!playlistId) {
+          sendJson(res, 400, { ok: false, error: 'Lien ou ID de playlist Deezer invalide.' });
+          return;
+        }
+        const dzRes = await fetch(`https://api.deezer.com/playlist/${playlistId}`);
+        const dzData = await dzRes.json();
+        if (dzData.error) {
+          sendJson(res, 400, { ok: false, error: dzData.error.message || 'Playlist inaccessible.' });
+          return;
+        }
+        sendJson(res, 200, { ok: true, playlist: dzData });
+      } catch (err) {
+        sendJson(res, 502, { ok: false, error: 'Impossible de joindre Deezer : ' + err.message });
+      }
+      return;
+    }
+
     // Public state snapshot (fallback polling / initial check)
     if (req.method === 'GET' && pathname === '/api/state') {
       sendJson(res, 200, { ok: true, state: game.getPublicSnapshot() });
@@ -214,13 +240,14 @@ function createServer(options = {}) {
     // Player join / reconnect
     if (req.method === 'POST' && pathname === '/api/join') {
       try {
-        const body = await readJsonBody(req);
+        const body = await readJsonBody(req, 512 * 1024);
         const result = game.joinPlayer({
           playerId: body.playerId,
           pseudo: body.pseudo,
           teamId: body.teamId,
           buzzerStyle: body.buzzerStyle,
-          buzzerSound: body.buzzerSound
+          buzzerSound: body.buzzerSound,
+          buzzerCustomAudio: body.buzzerCustomAudio
         });
         if (!result.ok) {
           sendJson(res, 400, result);
@@ -242,11 +269,12 @@ function createServer(options = {}) {
     // Player update team / buzzer style / sound
     if (req.method === 'POST' && pathname === '/api/prefs') {
       try {
-        const body = await readJsonBody(req);
+        const body = await readJsonBody(req, 512 * 1024);
         const result = game.setPlayerPrefs(body.playerId, {
           teamId: body.teamId,
           buzzerStyle: body.buzzerStyle,
-          buzzerSound: body.buzzerSound
+          buzzerSound: body.buzzerSound,
+          buzzerCustomAudio: body.buzzerCustomAudio
         });
         if (!result.ok) {
           sendJson(res, 400, result);
@@ -312,7 +340,8 @@ function createServer(options = {}) {
           case 'arm':
             result = game.armBuzzer({
               rebound: Boolean(body.rebound),
-              trackLabel: body.trackLabel
+              trackLabel: body.trackLabel,
+              trackCover: body.trackCover
             });
             break;
           case 'judge':
@@ -325,10 +354,10 @@ function createServer(options = {}) {
             result = game.skipRound({ reveal: Boolean(body.reveal) });
             break;
           case 'setTrack':
-            result = game.setCurrentTrack(body.trackLabel);
+            result = game.setCurrentTrack(body.trackLabel, body.trackCover);
             break;
           case 'reveal':
-            result = game.revealTrack(body.trackLabel);
+            result = game.revealTrack(body.trackLabel, body.trackCover);
             break;
           case 'adjustScore':
             result = game.adjustScore(body.playerId, body.delta);

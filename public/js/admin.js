@@ -43,6 +43,25 @@
   const btnFinish = document.getElementById('btnFinish');
   const btnResetScores = document.getElementById('btnResetScores');
 
+  // Audio Deck Elements (Deezer + Local MP3)
+  const deckCountBadge = document.getElementById('deckCountBadge');
+  const deezerUrlInput = document.getElementById('deezerUrlInput');
+  const btnLoadDeezer = document.getElementById('btnLoadDeezer');
+  const deezerStatus = document.getElementById('deezerStatus');
+  const mp3DropZone = document.getElementById('mp3DropZone');
+  const mp3FilesInput = document.getElementById('mp3FilesInput');
+  const deckPlayerBox = document.getElementById('deckPlayerBox');
+  const deckCover = document.getElementById('deckCover');
+  const deckTrackTitle = document.getElementById('deckTrackTitle');
+  const deckTrackSub = document.getElementById('deckTrackSub');
+  const btnPlayArm = document.getElementById('btnPlayArm');
+  const deckProgress = document.getElementById('deckProgress');
+  const btnDeckPlay = document.getElementById('btnDeckPlay');
+  const btnDeckNext = document.getElementById('btnDeckNext');
+  const btnDeckShuffle = document.getElementById('btnDeckShuffle');
+  const chkAutoPause = document.getElementById('chkAutoPause');
+  const deckList = document.getElementById('deckList');
+
   const teamModeBadge = document.getElementById('teamModeBadge');
   const btnToggleTeamMode = document.getElementById('btnToggleTeamMode');
   const teamConfigBody = document.getElementById('teamConfigBody');
@@ -63,10 +82,15 @@
   const shareHint = document.getElementById('shareHint');
   const shareUrlInput = document.getElementById('shareUrlInput');
   const btnCopyUrl = document.getElementById('btnCopyUrl');
+  const btnNativeShare = document.getElementById('btnNativeShare');
+  const btnWhatsappShare = document.getElementById('btnWhatsappShare');
+  const btnDownloadQr = document.getElementById('btnDownloadQr');
 
   let adminPin = '';
   let currentState = null;
   let lastBuzzedRoundKey = '';
+  let activeTrackCover = null;
+  let deck = window.SpeakeasyMusic ? window.SpeakeasyMusic.createAudioDeck() : null;
 
   // Sound mute button
   function updateMuteUI() {
@@ -98,9 +122,7 @@
     } else if (status === 'error') {
       connStatus.classList.add('is-error');
       connStatusText.textContent = 'Erreur';
-      if (detail) {
-        showGateError(detail);
-      }
+      if (detail) showGateError(detail);
     } else if (status === 'reconnecting') {
       connStatusText.textContent = 'Reconnexion…';
     } else {
@@ -181,6 +203,7 @@
     }
   });
 
+  // ==================== QR CODE & NATIVE SHARING ====================
   async function setupShareUrl(roomCode) {
     let playerUrl = '';
     const baseDir = window.location.href.split('?')[0].replace(/\/admin(\.html)?$/, '/');
@@ -206,34 +229,10 @@
     }
 
     shareUrlInput.value = playerUrl;
-    renderQrCode(playerUrl);
-  }
-
-  function renderQrCode(url) {
-    function drawWithLib() {
-      qrFrame.innerHTML = '';
-      const canvas = document.createElement('canvas');
-      qrFrame.appendChild(canvas);
-      window.QRCode.toCanvas(canvas, url, { width: 168, margin: 1 }, (err) => {
-        if (err) {
-          qrFrame.innerHTML = `<span style="color:#222;font-size:0.8rem;padding:8px">${escapeHtml(url)}</span>`;
-        }
-      });
+    if (window.QrHelper) {
+      window.QrHelper.renderQrCanvas(qrFrame, playerUrl, 180);
+      btnWhatsappShare.href = window.QrHelper.getWhatsAppShareUrl(playerUrl);
     }
-
-    if (window.QRCode) {
-      drawWithLib();
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.src = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js';
-    script.async = true;
-    script.onload = drawWithLib;
-    script.onerror = () => {
-      qrFrame.innerHTML = '<div style="color:#333;font-size:0.82rem;padding:12px;max-width:170px">Mode hors-ligne : utilise le lien ci-dessous 👇</div>';
-    };
-    document.head.appendChild(script);
   }
 
   btnCopyUrl.addEventListener('click', async () => {
@@ -247,16 +246,194 @@
     }
   });
 
+  btnNativeShare.addEventListener('click', async () => {
+    if (!window.QrHelper || !shareUrlInput.value) return;
+    const res = await window.QrHelper.shareInvite({
+      url: shareUrlInput.value,
+      title: 'Le Speakeasy — Blind Test',
+      text: 'Rejoins la partie de Blind Test !'
+    });
+    if (res.ok && res.method === 'clipboard') {
+      btnNativeShare.textContent = 'Lien copié ✓';
+      setTimeout(() => { btnNativeShare.textContent = '📤 AirDrop / Snap / Partager'; }, 1800);
+    }
+  });
+
+  btnDownloadQr.addEventListener('click', () => {
+    if (window.QrHelper) {
+      window.QrHelper.downloadQrPng(qrFrame, 'blind-test-qr.png');
+    }
+  });
+
+  // ==================== AUDIO DECK (DEEZER + MP3 PERSO) ====================
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${r < 10 ? '0' : ''}${r}`;
+  }
+
+  function syncTrackToEngine(track) {
+    if (!track) return;
+    currentTrackInput.value = track.label;
+    activeTrackCover = track.cover || null;
+    runAction('setTrack', { trackLabel: track.label, trackCover: activeTrackCover });
+  }
+
+  if (deck) {
+    deck.onUpdate((d) => {
+      deckCountBadge.textContent = `${d.tracks.length} piste${d.tracks.length > 1 ? 's' : ''}`;
+      deckPlayerBox.classList.toggle('hidden', d.tracks.length === 0);
+
+      if (d.currentTrack) {
+        deckTrackTitle.textContent = d.currentTrack.label;
+        if (d.currentTrack.cover) {
+          deckCover.src = d.currentTrack.cover;
+          deckCover.classList.remove('hidden');
+        } else {
+          deckCover.classList.add('hidden');
+        }
+      }
+
+      deckTrackSub.textContent = `${formatTime(d.currentTime)} / ${formatTime(d.duration)}`;
+      deckProgress.value = d.duration > 0 ? String((d.currentTime / d.duration) * 100) : '0';
+      btnDeckPlay.textContent = d.playing ? '⏸ Pause' : '▶ Play';
+
+      deckList.innerHTML = '';
+      d.tracks.forEach((t, idx) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'deck-item' + (idx === d.currentIndex ? ' is-active' : '');
+        item.innerHTML = `
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${idx + 1}. ${escapeHtml(t.label)}</span>
+          <span>${t.source === 'deezer' ? '🎧' : '📁'}</span>
+        `;
+        item.addEventListener('click', () => {
+          const selected = deck.select(idx);
+          syncTrackToEngine(selected);
+          deck.play(idx).catch(() => {});
+        });
+        deckList.appendChild(item);
+      });
+    });
+
+    btnLoadDeezer.addEventListener('click', async () => {
+      const raw = deezerUrlInput.value.trim();
+      if (!raw) return;
+      btnLoadDeezer.disabled = true;
+      deezerStatus.textContent = 'Connexion à Deezer…';
+      try {
+        const serverBase = cfg.mode === 'server' ? (cfg.serverUrl || '') : null;
+        const result = await window.SpeakeasyMusic.fetchDeezerPlaylist(raw, serverBase);
+        if (result.tracks.length === 0) {
+          deezerStatus.textContent = 'Aucun extrait 30s disponible dans cette playlist.';
+          return;
+        }
+        deck.setDeezerTracks(result.tracks, true);
+        syncTrackToEngine(deck.getCurrentTrack());
+        deezerStatus.textContent = `✓ "${result.playlistTitle}" chargée (${result.tracks.length} extraits prêts)`;
+      } catch (err) {
+        deezerStatus.textContent = `✕ ${err.message}`;
+      } finally {
+        btnLoadDeezer.disabled = false;
+      }
+    });
+
+    mp3FilesInput.addEventListener('change', () => {
+      const count = deck.addLocalFiles(mp3FilesInput.files);
+      if (count > 0 && deck.getCurrentTrack()) {
+        syncTrackToEngine(deck.getCurrentTrack());
+      }
+      mp3FilesInput.value = '';
+    });
+
+    ['dragenter', 'dragover'].forEach((ev) => {
+      mp3DropZone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        mp3DropZone.classList.add('is-dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach((ev) => {
+      mp3DropZone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        mp3DropZone.classList.remove('is-dragover');
+      });
+    });
+    mp3DropZone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length > 0) {
+        const count = deck.addLocalFiles(files);
+        if (count > 0 && deck.getCurrentTrack()) {
+          syncTrackToEngine(deck.getCurrentTrack());
+        }
+      }
+    });
+
+    btnDeckPlay.addEventListener('click', () => {
+      const curr = deck.getCurrentTrack();
+      if (!curr) return;
+      if (btnDeckPlay.textContent.includes('Pause')) {
+        deck.pause();
+      } else {
+        syncTrackToEngine(curr);
+        deck.play().catch(() => {});
+      }
+    });
+
+    btnDeckNext.addEventListener('click', () => {
+      const next = deck.next();
+      if (next) {
+        syncTrackToEngine(next);
+        deck.play().catch(() => {});
+      }
+    });
+
+    btnDeckShuffle.addEventListener('click', () => {
+      deck.shuffle();
+      syncTrackToEngine(deck.getCurrentTrack());
+    });
+
+    deckProgress.addEventListener('input', () => {
+      const curr = deck.getCurrentTrack();
+      if (!curr) return;
+      // Compute duration from audio element via ratio
+      const ratio = Number(deckProgress.value) / 100;
+      const parts = deckTrackSub.textContent.split('/');
+      if (parts[1]) {
+        const [m, s] = parts[1].trim().split(':').map(Number);
+        const total = (m || 0) * 60 + (s || 0);
+        if (total > 0) deck.seek(ratio * total);
+      }
+    });
+
+    btnPlayArm.addEventListener('click', async () => {
+      const curr = deck.getCurrentTrack();
+      if (!curr) return;
+      window.SoundFX.unlock();
+      if (currentState && currentState.phase === 'lobby') {
+        await runAction('start');
+      }
+      syncTrackToEngine(curr);
+      await deck.play().catch(() => {});
+      await runAction('arm', {
+        rebound: false,
+        trackLabel: curr.label,
+        trackCover: curr.cover || null
+      });
+    });
+  }
+
+  // ==================== GAME ACTIONS ====================
   async function runAction(action, payload) {
     window.SoundFX.unlock();
-    await transport.adminAction(adminPin, action, payload);
+    return transport.adminAction(adminPin, action, payload);
   }
 
   btnStart.addEventListener('click', () => runAction('start'));
 
   btnArm.addEventListener('click', () => {
     const trackLabel = currentTrackInput.value.trim();
-    runAction('arm', { rebound: false, trackLabel });
+    runAction('arm', { rebound: false, trackLabel, trackCover: activeTrackCover });
   });
 
   btnRebound.addEventListener('click', () => runAction('arm', { rebound: true }));
@@ -264,7 +441,10 @@
   btnFalse.addEventListener('click', () => runAction('judge', { correct: false }));
   btnCancelBuzz.addEventListener('click', () => runAction('cancelBuzz'));
   btnSkip.addEventListener('click', () => runAction('skip', { reveal: true }));
-  btnReveal.addEventListener('click', () => runAction('reveal', { trackLabel: currentTrackInput.value.trim() }));
+  btnReveal.addEventListener('click', () => runAction('reveal', {
+    trackLabel: currentTrackInput.value.trim(),
+    trackCover: activeTrackCover
+  }));
   btnFinish.addEventListener('click', () => runAction('finish'));
   btnNewGame.addEventListener('click', () => runAction('reset', { keepPlayers: true }));
 
@@ -324,7 +504,8 @@
   });
 
   currentTrackInput.addEventListener('change', () => {
-    runAction('setTrack', { trackLabel: currentTrackInput.value.trim() });
+    activeTrackCover = null;
+    runAction('setTrack', { trackLabel: currentTrackInput.value.trim(), trackCover: null });
   });
 
   btnNextFromList.addEventListener('click', () => {
@@ -336,7 +517,8 @@
     const next = lines.shift();
     playlistBox.value = lines.join('\n');
     currentTrackInput.value = next;
-    runAction('setTrack', { trackLabel: next });
+    activeTrackCover = null;
+    runAction('setTrack', { trackLabel: next, trackCover: null });
   });
 
   function renderAdmin(state) {
@@ -350,16 +532,22 @@
     };
     roundBadge.textContent = phaseLabels[state.phase] || state.phase;
 
-    // Play the winner's chosen signature sound!
+    // Play the winner's chosen sound & auto-pause music deck!
     if (state.phase === 'buzzed' && state.winner) {
       const buzzKey = `${state.roundId}:${state.winner.playerId}`;
       if (buzzKey !== lastBuzzedRoundKey) {
         lastBuzzedRoundKey = buzzKey;
-        window.SoundFX.buzzWin(state.winner.buzzerSound);
+        if (deck && chkAutoPause && chkAutoPause.checked) {
+          deck.pause();
+        }
+        window.SoundFX.buzzWin(state.winner.buzzerSound, state.winner.buzzerCustomAudio);
       }
     }
 
-    // Team mode panel sync
+    if (state.phase === 'result' && state.lastResult && state.lastResult.correct && window.SpeakeasyFX) {
+      window.SpeakeasyFX.burstGold();
+    }
+
     teamModeBadge.textContent = state.teamMode ? 'Équipes actives' : 'Solo';
     btnToggleTeamMode.textContent = state.teamMode ? 'Désactiver' : 'Activer';
     teamConfigBody.classList.toggle('hidden', !state.teamMode);
@@ -385,7 +573,6 @@
       `).join('');
     }
 
-    // Spotlight box
     spotlightBox.className = 'spotlight-box';
     judgeRow.classList.add('hidden');
     buzzQueueBox.classList.add('hidden');
@@ -455,7 +642,6 @@
       spotlightTitle.style.color = '';
     }
 
-    // Action button visibility
     btnStart.classList.toggle('hidden', state.phase !== 'lobby');
     btnArm.classList.toggle('hidden', state.phase !== 'waiting' && state.phase !== 'result');
     btnArm.textContent = state.phase === 'result'
@@ -484,7 +670,6 @@
       currentTrackInput.value = state.currentTrack;
     }
 
-    // Players list
     playerCountBadge.textContent = `${state.players.length} joueur${state.players.length > 1 ? 's' : ''}`;
     if (state.players.length === 0) {
       adminPlayersList.innerHTML = `
