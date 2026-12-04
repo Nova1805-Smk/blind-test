@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Le Speakeasy — Écran TV</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="tv-shell">
+    <section class="card tv-stage" id="tvStageCard">
+      <div id="tvRoundTag" class="badge-mode" style="font-size:0.95rem;padding:6px 16px;margin-bottom:18px">
+        Salle d’attente
+      </div>
+      <div id="tvEmoji" style="font-size:4.5rem;margin-bottom:10px">🎩</div>
+      <h1 id="tvTitle" class="tv-big-title">Le Speakeasy</h1>
+      <p id="tvSub" class="tv-sub">Scannez le QR code ou entrez votre pseudo sur votre téléphone</p>
+      <div id="tvRevealed" class="revealed-track hidden" style="font-size:1.35rem;margin-top:20px;padding:14px 24px"></div>
+      <div id="tvPodium" class="podium hidden" style="width:100%;max-width:650px"></div>
+    </section>
+
+    <aside class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:18px">
+      <div>
+        <div id="tvTeamsWrap" class="hidden" style="margin-bottom:16px">
+          <div class="card-title" style="font-size:1.25rem">
+            <span>🌹 Familles</span>
+          </div>
+          <div id="tvTeamBoard"></div>
+        </div>
+
+        <div class="card-title" style="font-size:1.25rem">
+          <span>🏆 Joueurs</span>
+          <span id="tvCount" class="badge-mode">0 joueur</span>
+        </div>
+        <div id="tvScoreboard"></div>
+      </div>
+
+      <div class="share-box" style="border-top:1px solid var(--border-subtle);padding-top:16px">
+        <div id="tvQrFrame" class="qr-frame"></div>
+        <div id="tvUrlText" style="font-size:0.85rem;color:var(--text-muted);word-break:break-all"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="js/sound.js"></script>
+  <script src="js/transport.js"></script>
+  <script src="js/display.js"></script>
+</body>
+</html>

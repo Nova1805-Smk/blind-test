@@ -1,0 +1,174 @@
+(function () {
+  'use strict';
+
+  const cfg = window.BlindTestTransport.detectMode();
+  const transport = window.BlindTestTransport.createTransport();
+
+  const tvRoundTag = document.getElementById('tvRoundTag');
+  const tvEmoji = document.getElementById('tvEmoji');
+  const tvTitle = document.getElementById('tvTitle');
+  const tvSub = document.getElementById('tvSub');
+  const tvRevealed = document.getElementById('tvRevealed');
+  const tvPodium = document.getElementById('tvPodium');
+  const tvTeamsWrap = document.getElementById('tvTeamsWrap');
+  const tvTeamBoard = document.getElementById('tvTeamBoard');
+  const tvCount = document.getElementById('tvCount');
+  const tvScoreboard = document.getElementById('tvScoreboard');
+  const tvQrFrame = document.getElementById('tvQrFrame');
+  const tvUrlText = document.getElementById('tvUrlText');
+
+  let lastTvBuzzKey = '';
+
+  // Allow clicking anywhere on TV display to unlock Web Audio API
+  document.addEventListener('click', () => {
+    if (window.SoundFX) window.SoundFX.unlock();
+  }, { once: true });
+
+  transport.onState(renderTV);
+
+  if (cfg.mode === 'p2p') {
+    transport.connectToHost(cfg.roomCode).catch(() => {});
+  } else {
+    transport.connectPlayerStream('');
+  }
+
+  async function initQr() {
+    let url = window.location.origin + '/';
+    const baseDir = window.location.href.split('?')[0].replace(/\/display(\.html)?$/, '/');
+
+    if (cfg.mode === 'p2p') {
+      url = `${baseDir}?room=${encodeURIComponent(cfg.roomCode)}`;
+    } else {
+      const info = await transport.getServerInfo();
+      const host = window.location.hostname;
+      if (cfg.serverUrl) {
+        url = `${baseDir}?server=${encodeURIComponent(cfg.serverUrl)}`;
+      } else if ((host === 'localhost' || host === '127.0.0.1') && info.lanUrls && info.lanUrls.length > 0) {
+        url = info.lanUrls[0];
+      }
+    }
+
+    tvUrlText.textContent = url;
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js';
+    script.async = true;
+    script.onload = () => {
+      tvQrFrame.innerHTML = '';
+      const canvas = document.createElement('canvas');
+      tvQrFrame.appendChild(canvas);
+      window.QRCode.toCanvas(canvas, url, { width: 150, margin: 1 }, () => {});
+    };
+    script.onerror = () => {
+      tvQrFrame.innerHTML = '<span style="color:#222;font-size:0.8rem">QR indisponible hors-ligne</span>';
+    };
+    document.head.appendChild(script);
+  }
+  initQr();
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderTV(state) {
+    tvCount.textContent = `${state.players.length} joueur${state.players.length > 1 ? 's' : ''}`;
+
+    tvRevealed.classList.add('hidden');
+    tvPodium.classList.add('hidden');
+    tvTitle.style.color = '';
+
+    if (state.phase === 'lobby') {
+      tvRoundTag.textContent = 'Salle d’attente';
+      tvEmoji.textContent = '🥃';
+      tvTitle.textContent = 'Bienvenue au Speakeasy';
+      tvSub.textContent = 'Rejoignez la table avec votre pseudo et choisissez votre buzzer !';
+    } else if (state.phase === 'waiting') {
+      tvRoundTag.textContent = `Manche ${state.round || 1}`;
+      tvEmoji.textContent = '⏳';
+      tvTitle.textContent = 'Silence dans la salle…';
+      tvSub.textContent = 'Le buzzer va s’ouvrir d’un instant à l’autre';
+    } else if (state.phase === 'armed') {
+      tvRoundTag.textContent = `Manche ${state.round}`;
+      tvEmoji.textContent = '⚡';
+      tvTitle.textContent = 'BUZZEZ !';
+      tvSub.textContent = 'Qui dégaine le plus vite ?';
+    } else if (state.phase === 'buzzed' && state.winner) {
+      tvRoundTag.textContent = `Manche ${state.round}`;
+      tvEmoji.textContent = state.winner.teamEmblem || '🔥';
+      tvTitle.textContent = state.winner.pseudo;
+      tvTitle.style.color = state.winner.color;
+      tvSub.textContent = state.winner.teamName
+        ? `A buzzé en premier pour ${state.winner.teamName} !`
+        : 'A buzzé en premier !';
+
+      const buzzKey = `${state.roundId}:${state.winner.playerId}`;
+      if (buzzKey !== lastTvBuzzKey) {
+        lastTvBuzzKey = buzzKey;
+        if (window.SoundFX) window.SoundFX.buzzWin(state.winner.buzzerSound);
+      }
+    } else if (state.phase === 'result' && state.lastResult) {
+      const r = state.lastResult;
+      const teamSuffix = r.teamName ? ` (${r.teamName})` : '';
+      tvRoundTag.textContent = `Manche ${state.round}`;
+      tvEmoji.textContent = r.correct ? '🥂' : '❌';
+      tvTitle.textContent = r.correct ? `+1 point pour ${r.pseudo}${teamSuffix} !` : `Raté pour ${r.pseudo}${teamSuffix} !`;
+      tvSub.textContent = r.correct ? 'Magnifico !' : '0 point sur ce coup-là';
+    } else if (state.phase === 'finished') {
+      tvRoundTag.textContent = 'Fin de la soirée';
+      tvEmoji.textContent = '👑';
+      const useTeams = state.teamMode && state.teamStandings.length > 0;
+      const topItem = useTeams ? state.teamStandings[0] : state.players[0];
+      tvTitle.textContent = topItem
+        ? `Victoire : ${topItem.name || topItem.pseudo} !`
+        : 'Fin de partie';
+      tvSub.textContent = 'Merci d’avoir joué au Speakeasy !';
+
+      tvPodium.classList.remove('hidden');
+      const medals = ['🥇', '🥈', '🥉'];
+      const list = useTeams ? state.teamStandings : state.players;
+      tvPodium.innerHTML = list.slice(0, 3).map((item, idx) => `
+        <div class="podium-slot rank-${idx + 1}">
+          <div class="podium-medal">${medals[idx]}</div>
+          <div class="podium-name">${item.emblem ? `${item.emblem} ` : ''}${escapeHtml(item.name || item.pseudo)}</div>
+          <div class="podium-pts">${item.score} pt${item.score > 1 ? 's' : ''}</div>
+        </div>
+      `).join('');
+    }
+
+    if (state.revealedTrack) {
+      tvRevealed.textContent = `🎵 ${state.revealedTrack}`;
+      tvRevealed.classList.remove('hidden');
+    }
+
+    if (state.teamMode && state.teamStandings.length > 0) {
+      tvTeamsWrap.classList.remove('hidden');
+      tvTeamBoard.innerHTML = state.teamStandings.map((team, idx) => `
+        <div class="score-row" style="padding:10px 14px">
+          <div class="score-row-left">
+            <span class="rank-num">${idx === 0 && team.score > 0 ? '👑' : idx + 1}</span>
+            <span>${team.emblem}</span>
+            <span style="font-weight:700;color:${team.color}">${escapeHtml(team.name)}</span>
+          </div>
+          <span class="score-val">${team.score} pt${team.score > 1 ? 's' : ''}</span>
+        </div>
+      `).join('');
+    } else {
+      tvTeamsWrap.classList.add('hidden');
+    }
+
+    tvScoreboard.innerHTML = state.players.map((p, idx) => `
+      <div class="score-row" style="padding:10px 14px">
+        <div class="score-row-left">
+          <span class="rank-num">${idx === 0 && p.score > 0 ? '👑' : idx + 1}</span>
+          <span class="chip-dot" style="background:${p.color};opacity:${p.connected ? 1 : 0.4}"></span>
+          <span style="font-weight:700;font-size:1.02rem">${escapeHtml(p.pseudo)}</span>
+          ${state.teamMode && p.teamName ? `<span class="team-badge" style="border-color:${p.teamColor};color:${p.teamColor}">${p.teamEmblem || ''} ${escapeHtml(p.teamName)}</span>` : ''}
+        </div>
+        <span class="score-val" style="font-size:1.05rem">${p.score} pt${p.score > 1 ? 's' : ''}</span>
+      </div>
+    `).join('');
+  }
+}());

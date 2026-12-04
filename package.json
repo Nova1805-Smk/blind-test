@@ -1,0 +1,17 @@
+{
+  "name": "blind-test-buzzer",
+  "version": "1.0.0",
+  "description": "Blind test multijoueur temps réel avec buzzer, interface admin et mode GitHub Pages P2P",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "blind-test",
+    "buzzer",
+    "party-game",
+    "multiplayer"
+  ],
+  "license": "MIT"
+}
