@@ -5,6 +5,8 @@
   const transport = window.BlindTestTransport.createTransport();
 
   const tvRoundTag = document.getElementById('tvRoundTag');
+  const tvMuteBtn = document.getElementById('tvMuteBtn');
+  const tvUnlockAudioBtn = document.getElementById('tvUnlockAudioBtn');
   const tvEmoji = document.getElementById('tvEmoji');
   const tvTitle = document.getElementById('tvTitle');
   const tvSub = document.getElementById('tvSub');
@@ -33,6 +35,33 @@
   const syncedAudio = window.SpeakeasyMusic
     ? window.SpeakeasyMusic.createSyncedAudioPlayer()
     : null;
+
+  function updateTvMuteUI() {
+    const muted = window.SoundFX ? window.SoundFX.isMuted() : false;
+    if (tvMuteBtn) tvMuteBtn.textContent = muted ? '🔇' : '🔊';
+    if (syncedAudio) syncedAudio.setMuted(muted);
+  }
+  updateTvMuteUI();
+
+  if (tvMuteBtn) {
+    tvMuteBtn.addEventListener('click', () => {
+      if (window.SoundFX) window.SoundFX.setMuted(!window.SoundFX.isMuted());
+      updateTvMuteUI();
+    });
+  }
+
+  if (syncedAudio) {
+    syncedAudio.onNeedsUnlock((needed) => {
+      if (tvUnlockAudioBtn) tvUnlockAudioBtn.classList.toggle('hidden', !needed);
+    });
+  }
+
+  if (tvUnlockAudioBtn) {
+    tvUnlockAudioBtn.addEventListener('click', () => {
+      if (window.SoundFX) window.SoundFX.unlock();
+      if (syncedAudio) syncedAudio.unlock();
+    });
+  }
 
   document.addEventListener('click', () => {
     if (window.SoundFX) window.SoundFX.unlock();

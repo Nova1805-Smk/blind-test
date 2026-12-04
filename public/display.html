@@ -7,11 +7,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=5" />
+  <link rel="stylesheet" href="css/style.css?v=6" />
 </head>
 <body>
   <main class="tv-shell">
     <section class="card tv-stage" id="tvStageCard">
+      <div style="position:absolute;top:16px;right:16px;display:flex;gap:8px;align-items:center">
+        <button id="tvUnlockAudioBtn" class="btn btn-primary btn-sm hidden" type="button">🔊 Activer le son</button>
+        <button id="tvMuteBtn" class="icon-btn" type="button" title="Activer/couper le son">🔊</button>
+      </div>
       <div id="tvRoundTag" class="badge-mode" style="font-size:0.95rem;padding:6px 16px;margin-bottom:18px">
         Salle d’attente
       </div>
@@ -62,12 +66,12 @@
     </aside>
   </main>
 
-  <script src="js/sound.js?v=5"></script>
-  <script src="js/fx.js?v=5"></script>
-  <script src="js/music.js?v=5"></script>
-  <script src="js/qrcode.min.js?v=5"></script>
-  <script src="js/qr-helper.js?v=5"></script>
-  <script src="js/transport.js?v=5"></script>
-  <script src="js/display.js?v=5"></script>
+  <script src="js/sound.js?v=6"></script>
+  <script src="js/fx.js?v=6"></script>
+  <script src="js/music.js?v=6"></script>
+  <script src="js/qrcode.min.js?v=6"></script>
+  <script src="js/qr-helper.js?v=6"></script>
+  <script src="js/transport.js?v=6"></script>
+  <script src="js/display.js?v=6"></script>
 </body>
 </html>

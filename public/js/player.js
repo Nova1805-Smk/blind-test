@@ -21,8 +21,6 @@
   const stylePickerGrid = document.getElementById('stylePickerGrid');
 
   const muteBtn = document.getElementById('muteBtn');
-  const audioUnlockBar = document.getElementById('audioUnlockBar');
-  const btnUnlockAudio = document.getElementById('btnUnlockAudio');
 
   const myAvatar = document.getElementById('myAvatar');
   const myPseudo = document.getElementById('myPseudo');
@@ -74,25 +72,9 @@
   let selectedStyle = localStorage.getItem('bt_pref_style') || 'gold';
   let selectedTeamId = localStorage.getItem('bt_pref_team') || '';
 
-  const syncedAudio = window.SpeakeasyMusic
-    ? window.SpeakeasyMusic.createSyncedAudioPlayer()
-    : null;
-
-  if (syncedAudio) {
-    syncedAudio.onNeedsUnlock((needed) => {
-      audioUnlockBar.classList.toggle('hidden', !needed);
-    });
-  }
-
-  btnUnlockAudio.addEventListener('click', () => {
-    window.SoundFX.unlock();
-    if (syncedAudio) syncedAudio.unlock();
-  });
-
   function updateMuteUI() {
     const muted = window.SoundFX.isMuted();
     muteBtn.textContent = muted ? '🔇' : '🔊';
-    if (syncedAudio) syncedAudio.setMuted(muted);
   }
   updateMuteUI();
   muteBtn.addEventListener('click', () => {
@@ -167,7 +149,6 @@
       myPlayer = null;
       viewGame.classList.add('hidden');
       viewLogin.classList.remove('hidden');
-      if (syncedAudio) syncedAudio.applyDirective(null);
       showLoginError('Tu as été retiré de la partie.');
       return;
     }
@@ -281,7 +262,6 @@
   loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     window.SoundFX.unlock();
-    if (syncedAudio) syncedAudio.unlock();
 
     const pseudo = pseudoInput.value.trim();
     const room = roomInput.value.trim().toUpperCase();
@@ -303,7 +283,6 @@
     if (currentState.lockedPlayerIds.includes(myPlayer.id)) return;
 
     window.SoundFX.unlock();
-    if (syncedAudio) syncedAudio.unlock();
     buzzInFlight = true;
 
     try {
@@ -521,10 +500,6 @@
       : `Manche ${state.round || 1}${teamLabel}`;
 
     playPhaseSound(state, me);
-
-    if (syncedAudio) {
-      syncedAudio.applyDirective(state.audio);
-    }
 
     stageLobby.classList.toggle('hidden', state.phase !== 'lobby');
     stageCountdown.classList.toggle('hidden', state.phase !== 'countdown');
