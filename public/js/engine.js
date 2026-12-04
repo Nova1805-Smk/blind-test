@@ -54,7 +54,7 @@
       guessStartedAt: null,
       guessEndsAt: null,
       roundTimedOut: false,
-      celebrationDurationMs: 15000,
+      celebrationDurationMs: 20000,
       celebrationStartedAt: null,
       celebrationEndsAt: null,
       audioNonce: 0,
@@ -470,8 +470,8 @@
             mode: 'celebrate',
             resume: false,
             url: state.currentAudioUrl,
-            startSec: 10,
-            maxSec: 15,
+            startSec: 8,
+            maxSec: 20,
             startedAt: now,
             nonce: state.audioNonce
           };

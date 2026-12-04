@@ -140,7 +140,7 @@
     return track;
   }
 
-  // ==================== SYNCED AUDIO ENGINE (ON EVERY DEVICE) ====================
+  // ==================== SYNCED AUDIO ENGINE (WITH 2s FADE-OUT) ====================
   function createSyncedAudioPlayer() {
     const audio = new Audio();
     audio.preload = 'auto';
@@ -149,14 +149,64 @@
     let unlocked = false;
     let lastNonce = -1;
     let lastDirective = null;
+    let fadeStartTimer = null;
+    let fadeInterval = null;
     let clipStopTimer = null;
     let onNeedsUnlockCb = () => {};
 
-    function clearStopTimer() {
+    function clearTimers() {
+      if (fadeStartTimer) {
+        clearTimeout(fadeStartTimer);
+        fadeStartTimer = null;
+      }
+      if (fadeInterval) {
+        clearInterval(fadeInterval);
+        fadeInterval = null;
+      }
       if (clipStopTimer) {
         clearTimeout(clipStopTimer);
         clipStopTimer = null;
       }
+      audio.volume = 1;
+    }
+
+    function startFadeOut(fadeMs = 2000) {
+      if (fadeInterval) {
+        clearInterval(fadeInterval);
+        fadeInterval = null;
+      }
+      const startVol = audio.volume;
+      const startTime = Date.now();
+      fadeInterval = setInterval(() => {
+        const elapsed = Date.now() - startTime;
+        const progress = Math.min(1, elapsed / fadeMs);
+        audio.volume = Math.max(0, startVol * (1 - progress));
+        if (progress >= 1) {
+          clearInterval(fadeInterval);
+          fadeInterval = null;
+          audio.pause();
+          audio.volume = 1;
+        }
+      }, 45);
+    }
+
+    function scheduleEndFade(maxSec) {
+      if (!maxSec || maxSec <= 0) return;
+      const totalMs = maxSec * 1000;
+      const fadeMs = Math.min(2000, totalMs * 0.4);
+      const fadeDelay = Math.max(0, totalMs - fadeMs);
+
+      fadeStartTimer = setTimeout(() => {
+        fadeStartTimer = null;
+        if (!audio.paused) {
+          startFadeOut(fadeMs);
+        }
+      }, fadeDelay);
+
+      clipStopTimer = setTimeout(() => {
+        clearTimers();
+        audio.pause();
+      }, totalMs + 120);
     }
 
     function unlock() {
@@ -170,6 +220,7 @@
           audio.pause();
           audio.currentTime = 0;
           audio.muted = wasMuted;
+          audio.volume = 1;
           if (prevSrc && prevSrc !== SILENT_WAV) {
             audio.src = prevSrc;
           } else {
@@ -189,7 +240,7 @@
     }
 
     function seekAndPlay(targetSec, maxSec) {
-      clearStopTimer();
+      clearTimers();
 
       const doPlay = () => {
         if (typeof targetSec === 'number' && Number.isFinite(audio.duration) && audio.duration > 1) {
@@ -200,15 +251,12 @@
             // ignore seek errors before ready
           }
         }
+        audio.volume = 1;
         audio.play()
           .then(() => {
             unlocked = true;
             onNeedsUnlockCb(false);
-            if (maxSec && maxSec > 0) {
-              clipStopTimer = setTimeout(() => {
-                audio.pause();
-              }, maxSec * 1000);
-            }
+            scheduleEndFade(maxSec);
           })
           .catch(() => {
             onNeedsUnlockCb(true);
@@ -229,7 +277,7 @@
 
     function applyDirective(directive, force = false) {
       if (!directive) {
-        clearStopTimer();
+        clearTimers();
         audio.pause();
         lastDirective = null;
         return;
@@ -242,7 +290,7 @@
       lastDirective = directive;
 
       if (directive.status === 'ready') {
-        clearStopTimer();
+        clearTimers();
         audio.pause();
         if (directive.url && audio.src !== directive.url) {
           audio.src = directive.url;
@@ -252,13 +300,13 @@
       }
 
       if (directive.status === 'paused') {
-        clearStopTimer();
+        clearTimers();
         audio.pause();
         return;
       }
 
       if (directive.status === 'stopped') {
-        clearStopTimer();
+        clearTimers();
         audio.pause();
         try { audio.currentTime = 0; } catch {}
         return;

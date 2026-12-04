@@ -1279,10 +1279,10 @@ button, input, textarea, select {
   border: 1px solid var(--gold);
 }
 
-/* ==================== 30s / 15s TIMER PROGRESS BAR ==================== */
+/* ==================== 30s / 20s PISTOL & BULLET PROGRESS BAR ==================== */
 .round-progress-wrap {
   width: 100%;
-  max-width: 420px;
+  max-width: 430px;
   margin: 14px auto 4px;
 }
 
@@ -1293,30 +1293,91 @@ button, input, textarea, select {
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--gold-light);
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   letter-spacing: 0.04em;
 }
 
+.bullet-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bullet-gun-origin {
+  position: relative;
+  width: 34px;
+  height: 24px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold-light);
+  filter: drop-shadow(0 2px 6px rgba(212, 175, 55, 0.35));
+  transition: transform 0.14s ease;
+}
+
+.bullet-gun-origin.is-firing {
+  transform: translateX(-3px) rotate(-8deg);
+}
+
+.bullet-gun-origin.is-firing::after {
+  content: '';
+  position: absolute;
+  right: -7px;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff7cc 0%, #fbbf24 45%, transparent 75%);
+  box-shadow: 0 0 14px #fbbf24;
+  animation: muzzleFlash 0.45s ease-out forwards;
+}
+
+@keyframes muzzleFlash {
+  0% { transform: scale(0.5); opacity: 1; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
 .round-progress-track {
-  width: 100%;
+  position: relative;
+  flex: 1;
   height: 8px;
   border-radius: 999px;
   background: rgba(255, 245, 220, 0.1);
   border: 1px solid rgba(212, 175, 55, 0.25);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .round-progress-fill {
   height: 100%;
   width: 0%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--gold), var(--gold-light));
-  box-shadow: 0 0 12px rgba(212, 175, 55, 0.55);
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0.35), var(--gold-light));
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.5);
   transition: width 0.1s linear;
 }
 
 .round-progress-fill.is-urgent {
-  background: linear-gradient(90deg, #dc2626, #f59e0b);
+  background: linear-gradient(90deg, rgba(220, 38, 38, 0.5), #f59e0b);
   box-shadow: 0 0 14px rgba(239, 68, 68, 0.65);
+}
+
+.round-progress-bullet {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 18px;
+  height: 9px;
+  border-radius: 2px 999px 999px 2px;
+  background: linear-gradient(180deg, #fff4bd 0%, #d4af37 55%, #8e6c18 100%);
+  box-shadow: 0 0 12px rgba(246, 223, 139, 0.9), -4px 0 10px rgba(212, 175, 55, 0.55);
+  transform: translate(-50%, -50%);
+  transition: left 0.1s linear;
+  pointer-events: none;
+}
+
+.round-progress-bullet.is-urgent {
+  background: linear-gradient(180deg, #fee2e2 0%, #ef4444 55%, #991b1b 100%);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.95);
 }
 

@@ -12,7 +12,9 @@
   const tvProgressWrap = document.getElementById('tvProgressWrap');
   const tvProgressLabel = document.getElementById('tvProgressLabel');
   const tvProgressTime = document.getElementById('tvProgressTime');
+  const tvProgressGun = document.getElementById('tvProgressGun');
   const tvProgressFill = document.getElementById('tvProgressFill');
+  const tvProgressBullet = document.getElementById('tvProgressBullet');
   const tvPodium = document.getElementById('tvPodium');
   const tvTeamsWrap = document.getElementById('tvTeamsWrap');
   const tvTeamBoard = document.getElementById('tvTeamBoard');
@@ -98,20 +100,31 @@
     return `${m}:${r < 10 ? '0' : ''}${r}`;
   }
 
+  function triggerTvGunFire() {
+    if (!tvProgressGun) return;
+    tvProgressGun.classList.remove('is-firing');
+    void tvProgressGun.offsetWidth;
+    tvProgressGun.classList.add('is-firing');
+    setTimeout(() => tvProgressGun.classList.remove('is-firing'), 460);
+  }
+
   function startTvProgress({ totalMs, endsAt, label, urgentThresholdSec = 5 }) {
     stopTvProgress();
     tvProgressWrap.classList.remove('hidden');
     tvProgressLabel.textContent = label;
+    triggerTvGunFire();
 
     const tick = () => {
       const remainingMs = Math.max(0, endsAt - (Date.now() + clockOffsetMs));
       const elapsedMs = Math.max(0, Math.min(totalMs, totalMs - remainingMs));
       const pct = totalMs > 0 ? (elapsedMs / totalMs) * 100 : 0;
+      const isUrgent = urgentThresholdSec > 0 && remainingMs <= urgentThresholdSec * 1000;
       tvProgressFill.style.width = `${pct.toFixed(1)}%`;
-      tvProgressFill.classList.toggle(
-        'is-urgent',
-        urgentThresholdSec > 0 && remainingMs <= urgentThresholdSec * 1000
-      );
+      tvProgressFill.classList.toggle('is-urgent', isUrgent);
+      if (tvProgressBullet) {
+        tvProgressBullet.style.left = `${pct.toFixed(1)}%`;
+        tvProgressBullet.classList.toggle('is-urgent', isUrgent);
+      }
       tvProgressTime.textContent = `${formatSec(elapsedMs / 1000)} / ${formatSec(totalMs / 1000)}`;
       if (remainingMs <= 0) {
         stopTvProgress();
@@ -202,10 +215,15 @@
 
       const totalMs = state.guessDurationMs || 30000;
       const elapsedMs = Math.max(0, Math.min(totalMs, totalMs - (state.guessRemainingMs || 0)));
+      const pct = ((elapsedMs / totalMs) * 100).toFixed(1);
       tvProgressWrap.classList.remove('hidden');
       tvProgressLabel.textContent = 'En pause (buzz !)';
       tvProgressFill.classList.remove('is-urgent');
-      tvProgressFill.style.width = `${((elapsedMs / totalMs) * 100).toFixed(1)}%`;
+      tvProgressFill.style.width = `${pct}%`;
+      if (tvProgressBullet) {
+        tvProgressBullet.classList.remove('is-urgent');
+        tvProgressBullet.style.left = `${pct}%`;
+      }
       tvProgressTime.textContent = `${formatSec(elapsedMs / 1000)} / ${formatSec(totalMs / 1000)}`;
 
       const buzzKey = `${state.roundId}:${state.winner.playerId}`;
@@ -221,13 +239,13 @@
       tvRoundTag.textContent = `Manche ${state.round}`;
       tvEmoji.textContent = r.correct ? '🥂' : '❌';
       tvTitle.textContent = r.correct ? `+1 point pour ${r.pseudo}${teamSuffix} !` : `Raté pour ${r.pseudo}${teamSuffix} !`;
-      tvSub.textContent = r.correct ? 'Extrait 15s au meilleur moment !' : '0 point sur ce coup-là';
+      tvSub.textContent = r.correct ? 'Extrait 20s au meilleur moment !' : '0 point sur ce coup-là';
 
       if (r.correct && state.celebrationEndsAt) {
         startTvProgress({
-          totalMs: state.celebrationDurationMs || 15000,
+          totalMs: state.celebrationDurationMs || 20000,
           endsAt: state.celebrationEndsAt,
-          label: 'Extrait meilleur moment (15s)',
+          label: 'Extrait meilleur moment (20s)',
           urgentThresholdSec: 0
         });
       }

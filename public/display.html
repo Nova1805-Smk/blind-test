@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=3" />
+  <link rel="stylesheet" href="css/style.css?v=4" />
 </head>
 <body>
   <main class="tv-shell">
@@ -24,8 +24,16 @@
           <span id="tvProgressLabel">Temps pour buzzer</span>
           <span id="tvProgressTime">0:00 / 0:30</span>
         </div>
-        <div class="round-progress-track" style="height:12px">
-          <div id="tvProgressFill" class="round-progress-fill"></div>
+        <div class="bullet-bar-row">
+          <span id="tvProgressGun" class="bullet-gun-origin" aria-hidden="true">
+            <svg viewBox="0 0 36 24" width="34" height="24" fill="currentColor">
+              <path d="M2 7h22v3.5h10v2.5H24l-2 2.5h-4.5l-1.5 6H9.5l2-6H8.5C6.5 15.5 5 14 5 12v-1.5H2V7zm11.5 5.5v2.2h3.3l1.2-2.2h-4.5z"/>
+            </svg>
+          </span>
+          <div class="round-progress-track" style="height:11px">
+            <div id="tvProgressFill" class="round-progress-fill"></div>
+            <span id="tvProgressBullet" class="round-progress-bullet" style="width:22px;height:11px"></span>
+          </div>
         </div>
       </div>
       <div id="tvPodium" class="podium hidden" style="width:100%;max-width:650px"></div>
@@ -54,12 +62,12 @@
     </aside>
   </main>
 
-  <script src="js/sound.js?v=3"></script>
-  <script src="js/fx.js?v=3"></script>
-  <script src="js/music.js?v=3"></script>
-  <script src="js/qrcode.min.js?v=3"></script>
-  <script src="js/qr-helper.js?v=3"></script>
-  <script src="js/transport.js?v=3"></script>
-  <script src="js/display.js?v=3"></script>
+  <script src="js/sound.js?v=4"></script>
+  <script src="js/fx.js?v=4"></script>
+  <script src="js/music.js?v=4"></script>
+  <script src="js/qrcode.min.js?v=4"></script>
+  <script src="js/qr-helper.js?v=4"></script>
+  <script src="js/transport.js?v=4"></script>
+  <script src="js/display.js?v=4"></script>
 </body>
 </html>

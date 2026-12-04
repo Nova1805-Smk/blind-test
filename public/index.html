@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=3" />
+  <link rel="stylesheet" href="css/style.css?v=4" />
 </head>
 <body>
   <header class="topbar">
@@ -140,8 +140,16 @@
               <span id="playerProgressLabel">Temps pour buzzer</span>
               <span id="playerProgressTime">0:00 / 0:30</span>
             </div>
-            <div class="round-progress-track" style="height:10px">
-              <div id="playerProgressFill" class="round-progress-fill"></div>
+            <div class="bullet-bar-row">
+              <span id="playerProgressGun" class="bullet-gun-origin" aria-hidden="true">
+                <svg viewBox="0 0 36 24" width="32" height="22" fill="currentColor">
+                  <path d="M2 7h22v3.5h10v2.5H24l-2 2.5h-4.5l-1.5 6H9.5l2-6H8.5C6.5 15.5 5 14 5 12v-1.5H2V7zm11.5 5.5v2.2h3.3l1.2-2.2h-4.5z"/>
+                </svg>
+              </span>
+              <div class="round-progress-track" style="height:9px">
+                <div id="playerProgressFill" class="round-progress-fill"></div>
+                <span id="playerProgressBullet" class="round-progress-bullet"></span>
+              </div>
             </div>
           </div>
 
@@ -188,11 +196,11 @@
     </section>
   </main>
 
-  <script src="js/engine.js?v=3"></script>
-  <script src="js/sound.js?v=3"></script>
-  <script src="js/fx.js?v=3"></script>
-  <script src="js/music.js?v=3"></script>
-  <script src="js/transport.js?v=3"></script>
-  <script src="js/player.js?v=3"></script>
+  <script src="js/engine.js?v=4"></script>
+  <script src="js/sound.js?v=4"></script>
+  <script src="js/fx.js?v=4"></script>
+  <script src="js/music.js?v=4"></script>
+  <script src="js/transport.js?v=4"></script>
+  <script src="js/player.js?v=4"></script>
 </body>
 </html>

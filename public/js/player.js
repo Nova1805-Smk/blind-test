@@ -58,7 +58,9 @@
   const playerProgressWrap = document.getElementById('playerProgressWrap');
   const playerProgressLabel = document.getElementById('playerProgressLabel');
   const playerProgressTime = document.getElementById('playerProgressTime');
+  const playerProgressGun = document.getElementById('playerProgressGun');
   const playerProgressFill = document.getElementById('playerProgressFill');
+  const playerProgressBullet = document.getElementById('playerProgressBullet');
   const teamBoardWrap = document.getElementById('teamBoardWrap');
   const liveTeamBoard = document.getElementById('liveTeamBoard');
   const liveScoreboard = document.getElementById('liveScoreboard');
@@ -436,20 +438,31 @@
     return `${m}:${r < 10 ? '0' : ''}${r}`;
   }
 
+  function triggerGunFire() {
+    if (!playerProgressGun) return;
+    playerProgressGun.classList.remove('is-firing');
+    void playerProgressGun.offsetWidth;
+    playerProgressGun.classList.add('is-firing');
+    setTimeout(() => playerProgressGun.classList.remove('is-firing'), 460);
+  }
+
   function startProgressLoop({ totalMs, endsAt, label, urgentThresholdSec = 5 }) {
     stopProgressLoop();
     playerProgressWrap.classList.remove('hidden');
     playerProgressLabel.textContent = label;
+    triggerGunFire();
 
     const tick = () => {
       const remainingMs = Math.max(0, endsAt - (Date.now() + clockOffsetMs));
       const elapsedMs = Math.max(0, Math.min(totalMs, totalMs - remainingMs));
       const pct = totalMs > 0 ? (elapsedMs / totalMs) * 100 : 0;
+      const isUrgent = urgentThresholdSec > 0 && remainingMs <= urgentThresholdSec * 1000;
       playerProgressFill.style.width = `${pct.toFixed(1)}%`;
-      playerProgressFill.classList.toggle(
-        'is-urgent',
-        urgentThresholdSec > 0 && remainingMs <= urgentThresholdSec * 1000
-      );
+      playerProgressFill.classList.toggle('is-urgent', isUrgent);
+      if (playerProgressBullet) {
+        playerProgressBullet.style.left = `${pct.toFixed(1)}%`;
+        playerProgressBullet.classList.toggle('is-urgent', isUrgent);
+      }
       playerProgressTime.textContent = `${formatSec(elapsedMs / 1000)} / ${formatSec(totalMs / 1000)}`;
       if (remainingMs <= 0) {
         stopProgressLoop();
@@ -681,10 +694,15 @@
       const winnerTeam = state.winner.teamName ? ` (${state.winner.teamName})` : '';
       const totalMs = state.guessDurationMs || 30000;
       const elapsedMs = Math.max(0, Math.min(totalMs, totalMs - (state.guessRemainingMs || 0)));
+      const pct = ((elapsedMs / totalMs) * 100).toFixed(1);
       playerProgressWrap.classList.remove('hidden');
       playerProgressLabel.textContent = 'En pause (buzz !)';
       playerProgressFill.classList.remove('is-urgent');
-      playerProgressFill.style.width = `${((elapsedMs / totalMs) * 100).toFixed(1)}%`;
+      playerProgressFill.style.width = `${pct}%`;
+      if (playerProgressBullet) {
+        playerProgressBullet.classList.remove('is-urgent');
+        playerProgressBullet.style.left = `${pct}%`;
+      }
       playerProgressTime.textContent = `${formatSec(elapsedMs / 1000)} / ${formatSec(totalMs / 1000)}`;
 
       if (state.winner.playerId === me.id) {
@@ -703,21 +721,21 @@
       const teamSuffix = r.teamName ? ` (${r.teamName})` : '';
       if (r.playerId === me.id && r.correct) {
         buzzerStatusText.textContent = 'Magnifico ! +1 point 🎉';
-        buzzerSubtext.textContent = 'Extrait 15s au meilleur moment !';
+        buzzerSubtext.textContent = 'Extrait 20s au meilleur moment !';
         setBuzzerVisual('lit', me.buzzerStyle, '✅', '+1 PT', 'Bonne réponse !', false);
       } else {
         buzzerStatusText.textContent = r.correct
           ? `Point pour ${r.pseudo}${teamSuffix} !`
           : `Raté pour ${r.pseudo}${teamSuffix} (0 pt)`;
-        buzzerSubtext.textContent = r.correct ? 'Extrait 15s au meilleur moment…' : 'En attente de la suite…';
+        buzzerSubtext.textContent = r.correct ? 'Extrait 20s au meilleur moment…' : 'En attente de la suite…';
         setBuzzerVisual('off', me.buzzerStyle, r.correct ? '🥂' : '❌', r.correct ? 'VALIDÉ' : 'FAUX', '', false);
       }
 
       if (r.correct && state.celebrationEndsAt) {
         startProgressLoop({
-          totalMs: state.celebrationDurationMs || 15000,
+          totalMs: state.celebrationDurationMs || 20000,
           endsAt: state.celebrationEndsAt,
-          label: 'Extrait meilleur moment (15s)',
+          label: 'Extrait meilleur moment (20s)',
           urgentThresholdSec: 0
         });
       }

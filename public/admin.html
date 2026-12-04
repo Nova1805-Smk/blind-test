@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=3" />
+  <link rel="stylesheet" href="css/style.css?v=4" />
 </head>
 <body>
   <header class="topbar">
@@ -67,8 +67,16 @@
                 <span id="adminProgressLabel">Temps pour buzzer</span>
                 <span id="adminProgressTime">0:00 / 0:30</span>
               </div>
-              <div class="round-progress-track">
-                <div id="adminProgressFill" class="round-progress-fill"></div>
+              <div class="bullet-bar-row">
+                <span id="adminProgressGun" class="bullet-gun-origin" aria-hidden="true">
+                  <svg viewBox="0 0 36 24" width="30" height="20" fill="currentColor">
+                    <path d="M2 7h22v3.5h10v2.5H24l-2 2.5h-4.5l-1.5 6H9.5l2-6H8.5C6.5 15.5 5 14 5 12v-1.5H2V7zm11.5 5.5v2.2h3.3l1.2-2.2h-4.5z"/>
+                  </svg>
+                </span>
+                <div class="round-progress-track">
+                  <div id="adminProgressFill" class="round-progress-fill"></div>
+                  <span id="adminProgressBullet" class="round-progress-bullet"></span>
+                </div>
               </div>
             </div>
 
@@ -121,7 +129,7 @@
                   Titre en cours (visible uniquement par toi)
                 </div>
                 <div id="deckTrackTitle" style="font-weight:800;color:var(--gold-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Aucune piste</div>
-                <div id="deckTrackSub" style="font-size:0.78rem;color:var(--text-muted)">Prêt • Extrait 30s (15s bonus après bonne réponse)</div>
+                <div id="deckTrackSub" style="font-size:0.78rem;color:var(--text-muted)">Prêt • Extrait 30s (20s bonus après bonne réponse)</div>
               </div>
             </div>
 
@@ -223,13 +231,13 @@
     </div>
   </main>
 
-  <script src="js/engine.js?v=3"></script>
-  <script src="js/sound.js?v=3"></script>
-  <script src="js/fx.js?v=3"></script>
-  <script src="js/qrcode.min.js?v=3"></script>
-  <script src="js/qr-helper.js?v=3"></script>
-  <script src="js/music.js?v=3"></script>
-  <script src="js/transport.js?v=3"></script>
-  <script src="js/admin.js?v=3"></script>
+  <script src="js/engine.js?v=4"></script>
+  <script src="js/sound.js?v=4"></script>
+  <script src="js/fx.js?v=4"></script>
+  <script src="js/qrcode.min.js?v=4"></script>
+  <script src="js/qr-helper.js?v=4"></script>
+  <script src="js/music.js?v=4"></script>
+  <script src="js/transport.js?v=4"></script>
+  <script src="js/admin.js?v=4"></script>
 </body>
 </html>
