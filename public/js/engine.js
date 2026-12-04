@@ -36,6 +36,7 @@
       round: 0,
       roundId: 0,
       teamMode: false,
+      teamAssignment: 'choose', // choose | random
       teams: DEFAULT_TEAMS.map((t) => ({ ...t })),
       players: new Map(),
       buzzQueue: [],
@@ -84,10 +85,13 @@
     }
 
     function sanitizeTeamId(raw) {
-      if (typeof raw === 'string' && state.teams.some((t) => t.id === raw)) {
+      if (
+        state.teamAssignment !== 'random' &&
+        typeof raw === 'string' &&
+        state.teams.some((t) => t.id === raw)
+      ) {
         return raw;
       }
-      // Auto-balance to least populated team
       if (state.teams.length === 0) return null;
       const counts = new Map(state.teams.map((t) => [t.id, 0]));
       for (const p of state.players.values()) {
@@ -95,15 +99,15 @@
           counts.set(p.teamId, counts.get(p.teamId) + 1);
         }
       }
-      let bestId = state.teams[0].id;
-      let bestCount = Infinity;
-      for (const [id, count] of counts.entries()) {
-        if (count < bestCount) {
-          bestCount = count;
-          bestId = id;
-        }
+      let minCount = Infinity;
+      for (const count of counts.values()) {
+        if (count < minCount) minCount = count;
       }
-      return bestId;
+      const candidates = [];
+      for (const [id, count] of counts.entries()) {
+        if (count === minCount) candidates.push(id);
+      }
+      return candidates[Math.floor(Math.random() * candidates.length)] || state.teams[0].id;
     }
 
     function getTeamById(teamId) {
@@ -197,9 +201,12 @@
       return { ok: true, player: { ...p, buzzerCustomAudio: undefined } };
     }
 
-    function configureTeams({ enabled, teams } = {}) {
+    function configureTeams({ enabled, assignment, teams } = {}) {
       if (typeof enabled === 'boolean') {
         state.teamMode = enabled;
+      }
+      if (assignment === 'choose' || assignment === 'random') {
+        state.teamAssignment = assignment;
       }
       if (Array.isArray(teams) && teams.length >= 2 && teams.length <= 4) {
         state.teams = teams.map((t, idx) => {
@@ -214,13 +221,27 @@
             emblem: typeof t.emblem === 'string' && t.emblem ? t.emblem : fallback.emblem
           };
         });
-        // Reassign any player whose teamId no longer exists
         for (const p of state.players.values()) {
           if (!state.teams.some((t) => t.id === p.teamId)) {
             p.teamId = sanitizeTeamId(null);
           }
         }
       }
+      return { ok: true };
+    }
+
+    function shufflePlayersIntoTeams() {
+      if (state.teams.length === 0) return { ok: false };
+      const list = Array.from(state.players.values());
+      for (let i = list.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = list[i];
+        list[i] = list[j];
+        list[j] = tmp;
+      }
+      list.forEach((p, idx) => {
+        p.teamId = state.teams[idx % state.teams.length].id;
+      });
       return { ok: true };
     }
 
@@ -685,6 +706,7 @@
         celebrationEndsAt: state.celebrationEndsAt,
         audio: state.audio ? { ...state.audio } : null,
         teamMode: state.teamMode,
+        teamAssignment: state.teamAssignment,
         teams: state.teams.map((t) => ({ ...t })),
         teamStandings: state.teamMode ? getTeamStandings() : [],
         players: getSortedPlayers(),
@@ -711,6 +733,7 @@
       joinPlayer,
       setPlayerPrefs,
       configureTeams,
+      shufflePlayersIntoTeams,
       setConnected,
       startGame,
       startCountdown,

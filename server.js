@@ -434,7 +434,14 @@ function createServer(options = {}) {
             result = game.kickPlayer(body.playerId);
             break;
           case 'configureTeams':
-            result = game.configureTeams({ enabled: body.enabled, teams: body.teams });
+            result = game.configureTeams({
+              enabled: body.enabled,
+              assignment: body.assignment,
+              teams: body.teams
+            });
+            break;
+          case 'shuffleTeams':
+            result = game.shufflePlayersIntoTeams();
             break;
           case 'setPlayerTeam':
             result = game.setPlayerPrefs(body.playerId, { teamId: body.teamId });

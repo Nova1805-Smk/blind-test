@@ -19,14 +19,7 @@
   const loginTeamField = document.getElementById('loginTeamField');
   const loginTeamGrid = document.getElementById('loginTeamGrid');
   const stylePickerGrid = document.getElementById('stylePickerGrid');
-  const soundSelect = document.getElementById('soundSelect');
-  const testSoundBtn = document.getElementById('testSoundBtn');
-  const customSoundBox = document.getElementById('customSoundBox');
-  const customSoundInput = document.getElementById('customSoundInput');
-  const customSoundStatus = document.getElementById('customSoundStatus');
 
-  const connStatus = document.getElementById('connStatus');
-  const connStatusText = document.getElementById('connStatusText');
   const muteBtn = document.getElementById('muteBtn');
   const audioUnlockBar = document.getElementById('audioUnlockBar');
   const btnUnlockAudio = document.getElementById('btnUnlockAudio');
@@ -79,10 +72,7 @@
   let lastTickVal = null;
 
   let selectedStyle = localStorage.getItem('bt_pref_style') || 'gold';
-  let selectedSound = localStorage.getItem('bt_pref_sound') || 'bell';
   let selectedTeamId = localStorage.getItem('bt_pref_team') || '';
-  let customLocalPlayUrl = null;
-  let customSharedDataUrl = null;
 
   const syncedAudio = window.SpeakeasyMusic
     ? window.SpeakeasyMusic.createSyncedAudioPlayer()
@@ -99,7 +89,6 @@
     if (syncedAudio) syncedAudio.unlock();
   });
 
-  // Mute button
   function updateMuteUI() {
     const muted = window.SoundFX.isMuted();
     muteBtn.textContent = muted ? '🔇' : '🔊';
@@ -111,7 +100,6 @@
     updateMuteUI();
   });
 
-  // Render Style Picker
   function renderStylePicker() {
     stylePickerGrid.innerHTML = '';
     Engine.BUZZER_STYLES.forEach((style) => {
@@ -131,59 +119,6 @@
     });
   }
   renderStylePicker();
-
-  // Render Sound Select + Custom MP3 support
-  window.SoundFX.BUZZER_SOUNDS.forEach((s) => {
-    const opt = document.createElement('option');
-    opt.value = s.id;
-    opt.textContent = `${s.icon} ${s.name}`;
-    if (s.id === selectedSound) opt.selected = true;
-    soundSelect.appendChild(opt);
-  });
-
-  function syncCustomBoxVisibility() {
-    customSoundBox.classList.toggle('hidden', soundSelect.value !== 'custom');
-  }
-  syncCustomBoxVisibility();
-
-  soundSelect.addEventListener('change', () => {
-    selectedSound = soundSelect.value;
-    localStorage.setItem('bt_pref_sound', selectedSound);
-    syncCustomBoxVisibility();
-    window.SoundFX.unlock();
-    window.SoundFX.buzzWin(selectedSound, customLocalPlayUrl || customSharedDataUrl);
-  });
-
-  testSoundBtn.addEventListener('click', () => {
-    window.SoundFX.unlock();
-    window.SoundFX.buzzWin(soundSelect.value, customLocalPlayUrl || customSharedDataUrl);
-  });
-
-  customSoundInput.addEventListener('change', () => {
-    const file = customSoundInput.files && customSoundInput.files[0];
-    if (!file) return;
-
-    if (customLocalPlayUrl) {
-      try { URL.revokeObjectURL(customLocalPlayUrl); } catch {}
-    }
-    customLocalPlayUrl = URL.createObjectURL(file);
-    customSharedDataUrl = null;
-
-    if (file.size <= 220 * 1024) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string' && reader.result.length <= 320 * 1024) {
-          customSharedDataUrl = reader.result;
-          customSoundStatus.textContent = `✓ "${file.name}" prêt (joué ici et sur l’écran Admin/TV !)`;
-        } else {
-          customSoundStatus.textContent = `✓ "${file.name}" prêt (joué sur ton téléphone)`;
-        }
-      };
-      reader.readAsDataURL(file);
-    } else {
-      customSoundStatus.textContent = `✓ "${file.name}" prêt (> 220 Ko : joué sur ton téléphone)`;
-    }
-  });
 
   function renderTeamSelector(container, teams, activeTeamId, onSelect) {
     container.innerHTML = '';
@@ -212,20 +147,8 @@
   }
 
   transport.onStatus((status, detail) => {
-    connStatus.classList.remove('is-connected', 'is-error');
-    if (status === 'connected') {
-      connStatus.classList.add('is-connected');
-      connStatusText.textContent = cfg.mode === 'p2p' ? `Salle ${transport.getRoomCode()}` : 'Connecté';
-    } else if (status === 'error') {
-      connStatus.classList.add('is-error');
-      connStatusText.textContent = 'Erreur';
-      if (detail && !myPlayer) {
-        showLoginError(detail);
-      }
-    } else if (status === 'reconnecting') {
-      connStatusText.textContent = 'Reconnexion…';
-    } else {
-      connStatusText.textContent = 'Connexion…';
+    if (status === 'error' && detail && !myPlayer) {
+      showLoginError(detail);
     }
   });
 
@@ -245,7 +168,7 @@
       viewGame.classList.add('hidden');
       viewLogin.classList.remove('hidden');
       if (syncedAudio) syncedAudio.applyDirective(null);
-      showLoginError('Tu as été retiré de la table par le Parrain.');
+      showLoginError('Tu as été retiré de la partie.');
       return;
     }
 
@@ -255,7 +178,13 @@
 
   function updateLoginTeamPreview(state) {
     if (!state) return;
-    if (state.teamMode && Array.isArray(state.teams) && state.teams.length > 0) {
+    const canChooseTeam =
+      state.teamMode &&
+      state.teamAssignment !== 'random' &&
+      Array.isArray(state.teams) &&
+      state.teams.length > 0;
+
+    if (canChooseTeam) {
       if (!selectedTeamId || !state.teams.some((t) => t.id === selectedTeamId)) {
         selectedTeamId = state.teams[0].id;
       }
@@ -293,10 +222,10 @@
     loginError.classList.add('hidden');
   }
 
-  async function doJoin({ playerId, pseudo, room, teamId, buzzerStyle, buzzerSound, buzzerCustomAudio }) {
+  async function doJoin({ playerId, pseudo, room, teamId, buzzerStyle }) {
     hideLoginError();
     joinBtn.disabled = true;
-    joinBtn.textContent = 'Entrée dans le club…';
+    joinBtn.textContent = 'Connexion…';
 
     try {
       const res = await transport.join({
@@ -305,8 +234,7 @@
         room,
         teamId,
         buzzerStyle,
-        buzzerSound,
-        buzzerCustomAudio
+        buzzerSound: 'bell'
       });
       if (!res.ok) {
         showLoginError(res.error || 'Impossible de rejoindre la partie.');
@@ -321,8 +249,7 @@
           pseudo: myPlayer.pseudo,
           room: room || cfg.roomCode || '',
           teamId: myPlayer.teamId,
-          buzzerStyle: myPlayer.buzzerStyle,
-          buzzerSound: myPlayer.buzzerSound
+          buzzerStyle: myPlayer.buzzerStyle
         })
       );
 
@@ -343,11 +270,11 @@
       }
       return true;
     } catch (err) {
-      showLoginError(err.message || 'Erreur de connexion au serveur.');
+      showLoginError(err.message || 'Erreur de connexion.');
       return false;
     } finally {
       joinBtn.disabled = false;
-      joinBtn.textContent = 'Rejoindre la table →';
+      joinBtn.textContent = 'Rejoindre →';
     }
   }
 
@@ -366,9 +293,7 @@
       pseudo,
       room,
       teamId: selectedTeamId || undefined,
-      buzzerStyle: selectedStyle,
-      buzzerSound: soundSelect.value,
-      buzzerCustomAudio: soundSelect.value === 'custom' ? customSharedDataUrl : null
+      buzzerStyle: selectedStyle
     });
   });
 
@@ -562,8 +487,7 @@
       window.SoundFX.arm();
     } else if (state.phase === 'buzzed' && state.winner) {
       if (state.winner.playerId === me.id) {
-        const audioToPlay = customLocalPlayUrl || state.winner.buzzerCustomAudio || customSharedDataUrl;
-        window.SoundFX.buzzWin(state.winner.buzzerSound || me.buzzerSound, audioToPlay);
+        window.SoundFX.buzzWin();
         if (navigator.vibrate) navigator.vibrate([120, 40, 180]);
       } else {
         window.SoundFX.buzzOther();
@@ -617,7 +541,7 @@
     stopCountdownLoop();
 
     if (state.phase === 'lobby') {
-      if (state.teamMode && state.teams.length > 0) {
+      if (state.teamMode && state.teamAssignment !== 'random' && state.teams.length > 0) {
         lobbyTeamPickerWrap.classList.remove('hidden');
         renderTeamSelector(lobbyTeamGrid, state.teams, me.teamId, async (teamId) => {
           localStorage.setItem('bt_pref_team', teamId);
@@ -641,12 +565,12 @@
 
     if (state.phase === 'finished') {
       if (state.teamMode && state.teamStandings.length > 0) {
-        finishedSubtitle.textContent = 'Victoire de la meilleure Famille';
+        finishedSubtitle.textContent = 'Meilleure Famille';
         renderPodium(state.teamStandings, true);
         finalTeamWrap.classList.remove('hidden');
         renderTeamBoard(finalTeamBoard, state.teamStandings, me.teamId);
       } else {
-        finishedSubtitle.textContent = 'Le Cercle rend son verdict';
+        finishedSubtitle.textContent = 'Classement final';
         renderPodium(state.players, false);
         finalTeamWrap.classList.add('hidden');
       }
@@ -664,29 +588,29 @@
 
     if (state.phase === 'waiting') {
       if (state.roundTimedOut) {
-        buzzerStatusText.textContent = '⏱ Temps écoulé !';
-        buzzerSubtext.textContent = 'Personne n’a buzzé dans les 30 secondes — musique en pause';
-        setBuzzerVisual('off', me.buzzerStyle, '⏱', 'EXPIRÉ', '30s écoulées', false);
+        buzzerStatusText.textContent = '⏱ Temps écoulé';
+        buzzerSubtext.textContent = 'Personne n’a buzzé';
+        setBuzzerVisual('off', me.buzzerStyle, '⏱', 'EXPIRÉ', '', false);
       } else {
         buzzerStatusText.textContent = 'Prépare-toi…';
-        buzzerSubtext.textContent = 'Le Parrain va bientôt lancer la manche';
-        setBuzzerVisual('off', me.buzzerStyle, '⏳', 'ATTENDS', 'Buzzer fermé', false);
+        buzzerSubtext.textContent = 'En attente de la manche';
+        setBuzzerVisual('off', me.buzzerStyle, '⏳', 'ATTENDS', '', false);
       }
     } else if (state.phase === 'armed') {
       if (isLocked) {
         buzzerStatusText.textContent = 'Rebond en cours';
-        buzzerSubtext.textContent = 'Tu as déjà tenté cette manche, laisse les autres buzzer !';
-        setBuzzerVisual('dimmed', me.buzzerStyle, '🚫', 'BLOQUÉ', 'Manche suivante', false);
+        buzzerSubtext.textContent = 'Attends la manche suivante';
+        setBuzzerVisual('dimmed', me.buzzerStyle, '🚫', 'BLOQUÉ', '', false);
       } else {
-        buzzerStatusText.textContent = 'Écoute la musique et frappe vite !';
-        buzzerSubtext.textContent = '30 secondes max pour buzzer';
+        buzzerStatusText.textContent = 'Écoute et buzze !';
+        buzzerSubtext.textContent = '';
         setBuzzerVisual('armed', me.buzzerStyle, styleObj.icon, 'BUZZ !', styleObj.name, true);
       }
       if (state.guessEndsAt) {
         startProgressLoop({
           totalMs: state.guessDurationMs || 30000,
           endsAt: state.guessEndsAt,
-          label: 'Temps pour buzzer',
+          label: 'Temps',
           urgentThresholdSec: 5
         });
       }
@@ -696,7 +620,7 @@
       const elapsedMs = Math.max(0, Math.min(totalMs, totalMs - (state.guessRemainingMs || 0)));
       const pct = ((elapsedMs / totalMs) * 100).toFixed(1);
       playerProgressWrap.classList.remove('hidden');
-      playerProgressLabel.textContent = 'En pause (buzz !)';
+      playerProgressLabel.textContent = 'En pause';
       playerProgressFill.classList.remove('is-urgent');
       playerProgressFill.style.width = `${pct}%`;
       if (playerProgressBullet) {
@@ -707,27 +631,25 @@
 
       if (state.winner.playerId === me.id) {
         buzzerStatusText.textContent = 'C’EST À TOI !';
-        buzzerSubtext.textContent = 'Donne ta réponse à voix haute !';
-        setBuzzerVisual('lit', me.buzzerStyle, '🔥', 'ALLUMÉ !', 'Parle maintenant', false);
+        buzzerSubtext.textContent = 'Donne ta réponse';
+        setBuzzerVisual('lit', me.buzzerStyle, '🔥', 'ALLUMÉ !', '', false);
       } else {
-        buzzerStatusText.textContent = `${state.winner.pseudo}${winnerTeam} a buzzé !`;
-        buzzerSubtext.textContent = myBuzz
-          ? `Tu as cliqué à +${myBuzz.deltaMs} ms`
-          : 'Ton buzzer reste éteint pour ce tour';
-        setBuzzerVisual('dimmed', me.buzzerStyle, '🔒', 'ÉTEINT', `${state.winner.pseudo} a la main`, false);
+        buzzerStatusText.textContent = `${state.winner.pseudo}${winnerTeam} a buzzé`;
+        buzzerSubtext.textContent = myBuzz ? `+${myBuzz.deltaMs} ms` : '';
+        setBuzzerVisual('dimmed', me.buzzerStyle, '🔒', 'ÉTEINT', '', false);
       }
     } else if (state.phase === 'result' && state.lastResult) {
       const r = state.lastResult;
       const teamSuffix = r.teamName ? ` (${r.teamName})` : '';
       if (r.playerId === me.id && r.correct) {
-        buzzerStatusText.textContent = 'Magnifico ! +1 point 🎉';
-        buzzerSubtext.textContent = 'Extrait 20s au meilleur moment !';
-        setBuzzerVisual('lit', me.buzzerStyle, '✅', '+1 PT', 'Bonne réponse !', false);
+        buzzerStatusText.textContent = 'Bien joué ! +1 pt';
+        buzzerSubtext.textContent = '';
+        setBuzzerVisual('lit', me.buzzerStyle, '✅', '+1 PT', '', false);
       } else {
         buzzerStatusText.textContent = r.correct
-          ? `Point pour ${r.pseudo}${teamSuffix} !`
-          : `Raté pour ${r.pseudo}${teamSuffix} (0 pt)`;
-        buzzerSubtext.textContent = r.correct ? 'Extrait 20s au meilleur moment…' : 'En attente de la suite…';
+          ? `+1 pt pour ${r.pseudo}${teamSuffix}`
+          : `Raté pour ${r.pseudo}${teamSuffix}`;
+        buzzerSubtext.textContent = '';
         setBuzzerVisual('off', me.buzzerStyle, r.correct ? '🥂' : '❌', r.correct ? 'VALIDÉ' : 'FAUX', '', false);
       }
 
@@ -735,15 +657,15 @@
         startProgressLoop({
           totalMs: state.celebrationDurationMs || 20000,
           endsAt: state.celebrationEndsAt,
-          label: 'Extrait meilleur moment (20s)',
+          label: 'Son',
           urgentThresholdSec: 0
         });
       }
 
       resultBanner.className = `result-banner ${r.correct ? 'is-correct' : 'is-wrong'}`;
       resultBanner.textContent = r.correct
-        ? `✓ ${r.pseudo}${teamSuffix} marque 1 point !`
-        : `✕ Mauvaise réponse de ${r.pseudo}${teamSuffix} — 0 point`;
+        ? `✓ ${r.pseudo}${teamSuffix} marque 1 point`
+        : `✕ ${r.pseudo}${teamSuffix} — 0 point`;
       resultBanner.classList.remove('hidden');
     }
 
@@ -783,8 +705,7 @@
         pseudo: saved.pseudo,
         room: saved.room || cfg.roomCode,
         teamId: saved.teamId || selectedTeamId || undefined,
-        buzzerStyle: saved.buzzerStyle || selectedStyle,
-        buzzerSound: saved.buzzerSound || selectedSound
+        buzzerStyle: saved.buzzerStyle || selectedStyle
       });
     }
   } catch {

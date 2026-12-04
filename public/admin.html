@@ -3,44 +3,39 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Le Speakeasy — Admin (Le Parrain)</title>
+  <title>Le Speakeasy — Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=4" />
+  <link rel="stylesheet" href="css/style.css?v=5" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <span class="brand-badge">🥃</span>
       <span>Le Speakeasy <small style="color:var(--text-muted);font-weight:600;font-family:'Plus Jakarta Sans',sans-serif">Admin</small></span>
-      <span id="modeBadge" class="badge-mode">Serveur</span>
     </div>
     <div class="topbar-actions">
       <a id="tvLink" href="display.html" target="_blank" class="icon-btn" style="text-decoration:none">📺 Écran TV</a>
       <button id="muteBtn" class="icon-btn" type="button" title="Activer/couper les sons">🔊</button>
-      <div id="connStatus" class="status-pill">
-        <span class="status-dot"></span>
-        <span id="connStatusText">Initialisation…</span>
-      </div>
     </div>
   </header>
 
   <!-- Gate -->
   <main id="viewGate" class="player-shell">
     <section class="card">
-      <h1 id="gateTitle" class="hero-title">Accès du Parrain</h1>
-      <p id="gateSubtitle" class="subtitle">Entre le code PIN affiché dans le terminal du serveur.</p>
+      <h1 id="gateTitle" class="hero-title">Accès Admin</h1>
+      <p id="gateSubtitle" class="subtitle">Entre le code PIN.</p>
 
       <div id="gateError" class="error-msg hidden"></div>
 
       <form id="gateForm" autocomplete="off">
         <div class="field">
-          <label id="gateLabel" for="gateInput">Code PIN Admin</label>
+          <label id="gateLabel" for="gateInput">Code PIN</label>
           <input id="gateInput" class="input" type="text" placeholder="Ex: 4829" required autofocus />
         </div>
         <button id="gateBtn" class="btn btn-primary btn-block" type="submit">
-          Ouvrir le panneau Admin →
+          Ouvrir →
         </button>
       </form>
     </section>
@@ -53,18 +48,18 @@
       <div class="stack">
         <section class="card">
           <div class="card-title">
-            <span>🎩 Contrôle de la partie</span>
+            <span>🎩 Contrôle</span>
             <span id="roundBadge" class="badge-mode">Salle d’attente</span>
           </div>
 
           <div id="spotlightBox" class="spotlight-box">
-            <div id="spotlightSubtitle" style="color:var(--text-muted);font-weight:600">Prêt à démarrer</div>
+            <div id="spotlightSubtitle" style="color:var(--text-muted);font-weight:600">Prêt</div>
             <div id="spotlightTitle" class="spotlight-name">En attente</div>
             <div id="spotlightExtra" style="color:var(--text-muted);font-size:0.92rem"></div>
 
             <div id="adminProgressWrap" class="round-progress-wrap hidden">
               <div class="round-progress-meta">
-                <span id="adminProgressLabel">Temps pour buzzer</span>
+                <span id="adminProgressLabel">Temps</span>
                 <span id="adminProgressTime">0:00 / 0:30</span>
               </div>
               <div class="bullet-bar-row">
@@ -94,56 +89,51 @@
           </div>
 
           <div id="primaryActions" class="controls-bar" style="justify-content:center">
-            <button id="btnStartCountdown" class="btn btn-primary" type="button">🎬 Lancer la partie (5-4-3-2-1-GO)</button>
+            <button id="btnStartCountdown" class="btn btn-primary" type="button">🎬 Lancer (5-4-3-2-1-GO)</button>
             <button id="btnArmDirect" class="btn btn-secondary btn-sm hidden" type="button">⚡ Sans décompte</button>
-            <button id="btnRebound" class="btn btn-primary hidden" type="button">🔁 Rebond (Ouvrir aux autres)</button>
-            <button id="btnCancelBuzz" class="btn btn-secondary btn-sm hidden" type="button">↺ Annuler ce buzz</button>
-            <button id="btnSkip" class="btn btn-secondary btn-sm hidden" type="button">⏭ Passer la manche</button>
-            <button id="btnReveal" class="btn btn-secondary btn-sm hidden" type="button">👁️ Révéler le titre</button>
+            <button id="btnRebound" class="btn btn-primary hidden" type="button">🔁 Rebond</button>
+            <button id="btnCancelBuzz" class="btn btn-secondary btn-sm hidden" type="button">↺ Annuler</button>
+            <button id="btnSkip" class="btn btn-secondary btn-sm hidden" type="button">⏭ Passer</button>
+            <button id="btnReveal" class="btn btn-secondary btn-sm hidden" type="button">👁️ Révéler</button>
             <button id="btnNewGame" class="btn btn-primary hidden" type="button">🔄 Nouvelle partie</button>
           </div>
         </section>
 
-        <!-- Playlist Deezer en direct -->
+        <!-- Playlist Deezer -->
         <section class="card">
           <div class="card-title">
-            <span>🎧 Playlist Deezer (en direct)</span>
+            <span>🎧 Playlist Deezer</span>
             <span id="deckCountBadge" class="badge-mode">0 titre</span>
           </div>
 
           <div class="field" style="margin-bottom:10px">
-            <label for="deezerUrlInput">Lien de ta playlist Deezer publique</label>
+            <label for="deezerUrlInput">Lien playlist Deezer</label>
             <div class="url-copy-row">
-              <input id="deezerUrlInput" class="input" type="text" placeholder="https://www.deezer.com/fr/playlist/1313621735" />
+              <input id="deezerUrlInput" class="input" type="text" placeholder="https://www.deezer.com/fr/playlist/..." />
               <button id="btnLoadDeezer" class="btn btn-primary btn-sm" type="button">Charger</button>
             </div>
             <div id="deezerStatus" style="font-size:0.8rem;color:var(--text-muted);margin-top:6px"></div>
           </div>
 
-          <!-- Current Track Live Preview (Admin Only) -->
           <div id="deckPlayerBox" class="deck-player hidden">
             <div class="deck-now">
               <img id="deckCover" class="deck-cover hidden" alt="Pochette" />
               <div style="min-width:0;flex:1">
-                <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--gold);font-weight:700">
-                  Titre en cours (visible uniquement par toi)
-                </div>
                 <div id="deckTrackTitle" style="font-weight:800;color:var(--gold-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Aucune piste</div>
-                <div id="deckTrackSub" style="font-size:0.78rem;color:var(--text-muted)">Prêt • Extrait 30s (20s bonus après bonne réponse)</div>
+                <div id="deckTrackSub" style="font-size:0.78rem;color:var(--text-muted)"></div>
               </div>
             </div>
 
             <div class="deck-controls">
-              <button id="btnDeckNext" class="btn btn-secondary btn-sm" type="button">⏭ Piste suivante</button>
+              <button id="btnDeckNext" class="btn btn-secondary btn-sm" type="button">⏭ Suivante</button>
               <button id="btnDeckShuffle" class="btn btn-secondary btn-sm" type="button">🔀 Mélanger</button>
             </div>
 
             <div id="deckList" class="deck-list"></div>
           </div>
 
-          <!-- Fallback manual title -->
           <div class="field" style="margin-top:14px;margin-bottom:0">
-            <label for="currentTrackInput">Titre secret de la manche (auto-rempli par Deezer)</label>
+            <label for="currentTrackInput">Titre en cours</label>
             <input id="currentTrackInput" class="input" type="text" placeholder="Ex: Daft Punk - One More Time" />
           </div>
         </section>
@@ -151,19 +141,29 @@
         <!-- Team Mode Card -->
         <section class="card">
           <div class="card-title">
-            <span>🌹 Mode Équipes (Familles)</span>
+            <span>🌹 Familles (Équipes)</span>
             <span id="teamModeBadge" class="badge-mode">Solo</span>
           </div>
 
           <div class="switch-row">
             <div>
-              <div style="font-weight:700;font-size:0.95rem">Activer le classement par équipes</div>
-              <div style="font-size:0.8rem;color:var(--text-muted)">Les points de chaque joueur s’ajoutent à sa Famille</div>
+              <div style="font-weight:700;font-size:0.95rem">Mode Équipes</div>
             </div>
             <button id="btnToggleTeamMode" class="btn btn-secondary btn-sm" type="button">Activer</button>
           </div>
 
           <div id="teamConfigBody" class="hidden">
+            <div class="field" style="margin-bottom:10px">
+              <label for="teamAssignmentSelect">Répartition</label>
+              <div class="url-copy-row">
+                <select id="teamAssignmentSelect" class="sound-select">
+                  <option value="choose">Au choix des joueurs</option>
+                  <option value="random">Au hasard</option>
+                </select>
+                <button id="btnShuffleTeams" class="btn btn-secondary btn-sm" type="button">🎲 Répartir</button>
+              </div>
+            </div>
+
             <div class="field" style="margin-bottom:10px">
               <label for="teamCountSelect">Nombre d’équipes</label>
               <select id="teamCountSelect" class="sound-select" style="width:100%">
@@ -174,7 +174,7 @@
             </div>
             <div id="teamEditGrid" class="team-edit-grid"></div>
             <div style="margin-top:10px;display:flex;justify-content:flex-end">
-              <button id="btnSaveTeams" class="btn btn-primary btn-sm" type="button">Enregistrer les noms</button>
+              <button id="btnSaveTeams" class="btn btn-primary btn-sm" type="button">Enregistrer</button>
             </div>
           </div>
         </section>
@@ -184,39 +184,34 @@
       <div class="stack">
         <section id="adminTeamsCard" class="card hidden">
           <div class="card-title">
-            <span>🏆 Scores des Familles</span>
+            <span>🏆 Familles</span>
           </div>
           <div id="adminTeamStandings"></div>
         </section>
 
         <section class="card">
           <div class="card-title">
-            <span>👥 Joueurs & Scores</span>
+            <span>👥 Joueurs</span>
             <span id="playerCountBadge" class="badge-mode">0 joueur</span>
           </div>
           <div id="adminPlayersList">
             <p style="color:var(--text-muted);font-size:0.92rem;text-align:center;padding:12px 0">
-              Aucun joueur connecté pour l’instant.
+              Aucun joueur connecté.
             </p>
           </div>
 
           <div class="controls-bar" style="border-top:1px solid var(--border-subtle);padding-top:14px;justify-content:space-between">
-            <button id="btnFinish" class="btn btn-secondary btn-sm" type="button">🏆 Terminer & Podium</button>
-            <button id="btnResetScores" class="btn btn-secondary btn-sm" type="button">🗑 Tout remettre à zéro</button>
+            <button id="btnFinish" class="btn btn-secondary btn-sm" type="button">🏆 Podium</button>
+            <button id="btnResetScores" class="btn btn-secondary btn-sm" type="button">🗑 Reset</button>
           </div>
         </section>
 
         <section class="card">
           <div class="card-title">
-            <span>📱 Inviter les joueurs</span>
+            <span>📱 Inviter</span>
           </div>
           <div class="share-box">
-            <div id="qrFrame" class="qr-frame">
-              <span style="color:#333;font-size:0.85rem">Génération QR…</span>
-            </div>
-            <div id="shareHint" style="font-size:0.86rem;color:var(--text-muted)">
-              Scanne ce QR code ou partage le lien :
-            </div>
+            <div id="qrFrame" class="qr-frame"></div>
             <div class="url-copy-row">
               <input id="shareUrlInput" class="input" type="text" readonly />
               <button id="btnCopyUrl" class="btn btn-primary btn-sm" type="button">Copier</button>
@@ -231,13 +226,13 @@
     </div>
   </main>
 
-  <script src="js/engine.js?v=4"></script>
-  <script src="js/sound.js?v=4"></script>
-  <script src="js/fx.js?v=4"></script>
-  <script src="js/qrcode.min.js?v=4"></script>
-  <script src="js/qr-helper.js?v=4"></script>
-  <script src="js/music.js?v=4"></script>
-  <script src="js/transport.js?v=4"></script>
-  <script src="js/admin.js?v=4"></script>
+  <script src="js/engine.js?v=5"></script>
+  <script src="js/sound.js?v=5"></script>
+  <script src="js/fx.js?v=5"></script>
+  <script src="js/qrcode.min.js?v=5"></script>
+  <script src="js/qr-helper.js?v=5"></script>
+  <script src="js/music.js?v=5"></script>
+  <script src="js/transport.js?v=5"></script>
+  <script src="js/admin.js?v=5"></script>
 </body>
 </html>

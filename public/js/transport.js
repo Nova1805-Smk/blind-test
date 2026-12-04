@@ -608,7 +608,14 @@
             result = game.kickPlayer(payload.playerId);
             break;
           case 'configureTeams':
-            result = game.configureTeams({ enabled: payload.enabled, teams: payload.teams });
+            result = game.configureTeams({
+              enabled: payload.enabled,
+              assignment: payload.assignment,
+              teams: payload.teams
+            });
+            break;
+          case 'shuffleTeams':
+            result = game.shufflePlayersIntoTeams();
             break;
           case 'setPlayerTeam':
             result = game.setPlayerPrefs(payload.playerId, { teamId: payload.teamId });

@@ -7,11 +7,8 @@
   const PIN_STORAGE_KEY = 'bt_admin_pin';
 
   // Elements
-  const modeBadge = document.getElementById('modeBadge');
   const tvLink = document.getElementById('tvLink');
   const muteBtn = document.getElementById('muteBtn');
-  const connStatus = document.getElementById('connStatus');
-  const connStatusText = document.getElementById('connStatusText');
 
   const viewGate = document.getElementById('viewGate');
   const gateTitle = document.getElementById('gateTitle');
@@ -65,6 +62,8 @@
   const teamModeBadge = document.getElementById('teamModeBadge');
   const btnToggleTeamMode = document.getElementById('btnToggleTeamMode');
   const teamConfigBody = document.getElementById('teamConfigBody');
+  const teamAssignmentSelect = document.getElementById('teamAssignmentSelect');
+  const btnShuffleTeams = document.getElementById('btnShuffleTeams');
   const teamCountSelect = document.getElementById('teamCountSelect');
   const teamEditGrid = document.getElementById('teamEditGrid');
   const btnSaveTeams = document.getElementById('btnSaveTeams');
@@ -77,7 +76,6 @@
   const adminPlayersList = document.getElementById('adminPlayersList');
 
   const qrFrame = document.getElementById('qrFrame');
-  const shareHint = document.getElementById('shareHint');
   const shareUrlInput = document.getElementById('shareUrlInput');
   const btnCopyUrl = document.getElementById('btnCopyUrl');
   const btnNativeShare = document.getElementById('btnNativeShare');
@@ -90,7 +88,6 @@
   let adminProgressInterval = null;
   let lastTickVal = null;
 
-  // Deezer playlist state
   let dzTracks = [];
   let dzIndex = -1;
 
@@ -110,30 +107,17 @@
   });
 
   if (cfg.mode === 'p2p') {
-    modeBadge.textContent = 'GitHub Pages P2P';
-    gateTitle.textContent = 'Ouvrir le Club (Admin)';
-    gateSubtitle.textContent = 'Mode sans serveur : ton navigateur héberge la partie directement pour les joueurs.';
-    gateLabel.textContent = 'Code de la salle (lettres ou chiffres)';
+    gateTitle.textContent = 'Ouvrir la salle';
+    gateSubtitle.textContent = 'Entre le code de la salle.';
+    gateLabel.textContent = 'Code de la salle';
     gateInput.value = cfg.roomCode || 'NANA';
     gateInput.placeholder = 'Ex: NANA';
-    gateBtn.textContent = 'Ouvrir la salle en direct →';
-  } else {
-    modeBadge.textContent = 'Serveur Temps Réel';
+    gateBtn.textContent = 'Ouvrir →';
   }
 
   transport.onStatus((status, detail) => {
-    connStatus.classList.remove('is-connected', 'is-error');
-    if (status === 'connected') {
-      connStatus.classList.add('is-connected');
-      connStatusText.textContent = cfg.mode === 'p2p' ? `Salle ${transport.getRoomCode()} ouverte` : 'Connecté';
-    } else if (status === 'error') {
-      connStatus.classList.add('is-error');
-      connStatusText.textContent = 'Erreur';
-      if (detail) showGateError(detail);
-    } else if (status === 'reconnecting') {
-      connStatusText.textContent = 'Reconnexion…';
-    } else {
-      connStatusText.textContent = 'Connexion…';
+    if (status === 'error' && detail) {
+      showGateError(detail);
     }
   });
 
@@ -182,7 +166,7 @@
   async function enterP2PAdmin(roomCode) {
     hideGateError();
     gateBtn.disabled = true;
-    gateBtn.textContent = 'Ouverture de la salle…';
+    gateBtn.textContent = 'Ouverture…';
     try {
       const res = await transport.startAdminHost(roomCode);
       viewGate.classList.add('hidden');
@@ -190,11 +174,11 @@
       await setupShareUrl(res.roomCode);
       return true;
     } catch (err) {
-      showGateError(err.message || 'Impossible de démarrer la salle P2P.');
+      showGateError(err.message || 'Impossible d’ouvrir la salle.');
       return false;
     } finally {
       gateBtn.disabled = false;
-      gateBtn.textContent = 'Ouvrir la salle en direct →';
+      gateBtn.textContent = 'Ouvrir →';
     }
   }
 
@@ -220,7 +204,6 @@
       const code = roomCode || transport.getRoomCode();
       playerUrl = `${baseDir}?room=${encodeURIComponent(code)}`;
       tvLink.href = `display.html?mode=p2p&room=${encodeURIComponent(code)}`;
-      shareHint.textContent = `Salle "${code}" : les joueurs scannent ce QR code pour rejoindre !`;
     } else {
       const info = await transport.getServerInfo();
       const host = window.location.hostname;
@@ -230,7 +213,6 @@
         tvLink.href = `display.html?server=${encodeURIComponent(cfg.serverUrl)}`;
       } else if (isLocal && info.lanUrls && info.lanUrls.length > 0) {
         playerUrl = info.lanUrls[0];
-        shareHint.textContent = 'Même Wi-Fi : les joueurs scannent ce QR code ou ouvrent cette adresse IP.';
       } else {
         playerUrl = window.location.origin + '/';
       }
@@ -280,7 +262,7 @@
     const curr = dzTracks[dzIndex] || null;
     if (curr) {
       deckTrackTitle.textContent = curr.label;
-      deckTrackSub.textContent = `Piste ${dzIndex + 1} / ${dzTracks.length} • Extrait Deezer 30s (20s bonus après validation)`;
+      deckTrackSub.textContent = `Piste ${dzIndex + 1} / ${dzTracks.length}`;
       if (curr.cover) {
         deckCover.src = curr.cover;
         deckCover.classList.remove('hidden');
@@ -297,7 +279,7 @@
       item.className = 'deck-item' + (idx === dzIndex ? ' is-active' : '');
       item.innerHTML = `
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${idx + 1}. ${escapeHtml(t.label)}</span>
-        <span>${idx === dzIndex ? '▶ Sélectionnée' : '🎧'}</span>
+        <span>${idx === dzIndex ? '▶' : ''}</span>
       `;
       item.addEventListener('click', () => {
         dzIndex = idx;
@@ -317,12 +299,12 @@
     const raw = deezerUrlInput.value.trim();
     if (!raw || !window.SpeakeasyMusic) return;
     btnLoadDeezer.disabled = true;
-    deezerStatus.textContent = 'Connexion à Deezer…';
+    deezerStatus.textContent = 'Chargement…';
     try {
       const serverBase = cfg.mode === 'server' ? (cfg.serverUrl || '') : null;
       const result = await window.SpeakeasyMusic.fetchDeezerPlaylist(raw, serverBase);
       if (result.tracks.length === 0) {
-        deezerStatus.textContent = 'Aucun extrait 30s disponible dans cette playlist.';
+        deezerStatus.textContent = 'Aucun titre disponible.';
         return;
       }
       dzTracks = result.tracks;
@@ -334,7 +316,7 @@
         trackCover: first.cover || null,
         audioUrl: first.previewUrl
       });
-      deezerStatus.textContent = `✓ "${result.playlistTitle}" chargée (${dzTracks.length} titres prêts)`;
+      deezerStatus.textContent = `✓ ${result.playlistTitle} (${dzTracks.length})`;
     } catch (err) {
       deezerStatus.textContent = `✕ ${err.message}`;
     } finally {
@@ -407,7 +389,6 @@
 
   btnTrue.addEventListener('click', async () => {
     await runAction('judge', { correct: true });
-    // Advance selection to next track in Deezer queue for the next round
     if (dzTracks.length > 1) {
       dzIndex = (dzIndex + 1) % dzTracks.length;
       renderDeezerDeck();
@@ -428,7 +409,7 @@
   btnNewGame.addEventListener('click', () => runAction('reset', { keepPlayers: true }));
 
   btnResetScores.addEventListener('click', () => {
-    if (window.confirm('Remettre tous les scores à 0 et revenir en salle d’attente ?')) {
+    if (window.confirm('Tout remettre à 0 ?')) {
       runAction('reset', { keepPlayers: true });
     }
   });
@@ -467,6 +448,14 @@
     runAction('configureTeams', { enabled: !currentState.teamMode });
   });
 
+  teamAssignmentSelect.addEventListener('change', () => {
+    runAction('configureTeams', { enabled: true, assignment: teamAssignmentSelect.value });
+  });
+
+  btnShuffleTeams.addEventListener('click', () => {
+    runAction('shuffleTeams');
+  });
+
   teamCountSelect.addEventListener('change', () => {
     const count = Number(teamCountSelect.value) || 4;
     const teams = buildTeamsPayloadFromInputs(count);
@@ -479,7 +468,7 @@
     const teams = buildTeamsPayloadFromInputs(count);
     runAction('configureTeams', { enabled: true, teams });
     btnSaveTeams.textContent = 'Enregistré ✓';
-    setTimeout(() => { btnSaveTeams.textContent = 'Enregistrer les noms'; }, 1400);
+    setTimeout(() => { btnSaveTeams.textContent = 'Enregistrer'; }, 1400);
   });
 
   currentTrackInput.addEventListener('change', () => {
@@ -559,12 +548,12 @@
   function renderAdmin(state) {
     const phaseLabels = {
       lobby: 'Salle d’attente',
-      waiting: `Manche ${state.round || 1} — En pause`,
-      countdown: `Manche ${state.round} — Décompte…`,
-      armed: `Manche ${state.round} — Musique & Buzzer OUVERTS`,
-      buzzed: `Manche ${state.round} — Buzz !`,
+      waiting: `Manche ${state.round || 1}`,
+      countdown: `Manche ${state.round} — Décompte`,
+      armed: `Manche ${state.round} — En cours`,
+      buzzed: `Manche ${state.round} — Buzz`,
       result: `Manche ${state.round} — Résultat`,
-      finished: 'Partie terminée'
+      finished: 'Terminée'
     };
     roundBadge.textContent = phaseLabels[state.phase] || state.phase;
 
@@ -576,7 +565,7 @@
       const buzzKey = `${state.roundId}:${state.winner.playerId}`;
       if (buzzKey !== lastBuzzedRoundKey) {
         lastBuzzedRoundKey = buzzKey;
-        window.SoundFX.buzzWin(state.winner.buzzerSound, state.winner.buzzerCustomAudio);
+        window.SoundFX.buzzWin();
       }
     }
 
@@ -584,12 +573,13 @@
       window.SpeakeasyFX.burstGold();
     }
 
-    teamModeBadge.textContent = state.teamMode ? 'Équipes actives' : 'Solo';
+    teamModeBadge.textContent = state.teamMode ? 'Équipes' : 'Solo';
     btnToggleTeamMode.textContent = state.teamMode ? 'Désactiver' : 'Activer';
     teamConfigBody.classList.toggle('hidden', !state.teamMode);
     adminTeamsCard.classList.toggle('hidden', !state.teamMode);
 
     if (state.teamMode) {
+      teamAssignmentSelect.value = state.teamAssignment || 'choose';
       teamCountSelect.value = String(state.teams.length);
       const isEditingTeamName = teamEditGrid.contains(document.activeElement);
       if (!isEditingTeamName) {
@@ -618,62 +608,53 @@
 
     if (state.phase === 'countdown' && state.countdownEndsAt) {
       spotlightBox.classList.add('is-armed');
-      spotlightSubtitle.textContent = '⏳ DÉCOMPTE EN COURS';
-      spotlightExtra.textContent = state.currentTrack
-        ? `Prochain son : ${state.currentTrack}`
-        : 'La musique démarre au GO !';
+      spotlightSubtitle.textContent = '⏳ DÉCOMPTE';
+      spotlightExtra.textContent = state.currentTrack || '';
       startAdminCountdownLoop(state.countdownEndsAt);
     } else {
       stopAdminCountdownLoop();
     }
 
     if (state.phase === 'lobby') {
-      spotlightSubtitle.textContent = `${state.players.length} joueur${state.players.length > 1 ? 's' : ''} connecté${state.players.length > 1 ? 's' : ''}`;
-      spotlightTitle.textContent = 'En attente du lancement';
-      spotlightExtra.textContent = 'Charge une playlist Deezer puis clique sur « Lancer la partie (5-4-3-2-1-GO) ».';
+      spotlightSubtitle.textContent = `${state.players.length} joueur${state.players.length > 1 ? 's' : ''}`;
+      spotlightTitle.textContent = 'En attente';
+      spotlightExtra.textContent = state.currentTrack ? `Prochain titre : ${state.currentTrack}` : '';
     } else if (state.phase === 'waiting') {
       if (state.roundTimedOut) {
-        spotlightSubtitle.textContent = '⏱ TEMPS ÉCOULÉ (30s)';
+        spotlightSubtitle.textContent = '⏱ TEMPS ÉCOULÉ';
         spotlightTitle.textContent = 'Personne n’a buzzé';
-        spotlightExtra.textContent = 'La musique est en pause. Tu peux révéler le titre ou passer à la manche suivante.';
       } else {
-        spotlightSubtitle.textContent = 'Buzzers éteints';
-        spotlightTitle.textContent = 'Prêt pour la manche';
-        spotlightExtra.textContent = state.currentTrack
-          ? `Piste prête : ${state.currentTrack}`
-          : 'Lance le décompte 5-4-3-2-1-GO !';
+        spotlightSubtitle.textContent = 'En pause';
+        spotlightTitle.textContent = 'Prêt';
+        spotlightExtra.textContent = state.currentTrack || '';
       }
     } else if (state.phase === 'armed') {
       spotlightBox.classList.add('is-armed');
-      spotlightSubtitle.textContent = '🎵 MUSIQUE EN COURS • BUZZER ACTIF';
-      spotlightTitle.textContent = 'Qui va cliquer en premier ?';
-      spotlightExtra.textContent = state.currentTrack
-        ? `Titre secret : ${state.currentTrack}`
-        : 'Tous les joueurs peuvent buzzer';
+      spotlightSubtitle.textContent = '⚡ BUZZER ACTIF';
+      spotlightTitle.textContent = 'En cours…';
+      spotlightExtra.textContent = state.currentTrack || '';
       if (state.guessEndsAt) {
         startAdminProgressLoop({
           totalMs: state.guessDurationMs || 30000,
           endsAt: state.guessEndsAt,
-          label: 'Temps pour buzzer',
+          label: 'Temps',
           urgentThresholdSec: 5
         });
       }
     } else if (state.phase === 'buzzed' && state.winner) {
       spotlightBox.classList.add('is-buzzed');
       const teamSuffix = state.winner.teamName ? ` • ${state.winner.teamEmblem || ''} ${state.winner.teamName}` : '';
-      spotlightSubtitle.textContent = `🔥 PREMIER À BUZZER${teamSuffix}`;
+      spotlightSubtitle.textContent = `🔥 PREMIER${teamSuffix}`;
       spotlightTitle.textContent = state.winner.pseudo;
       spotlightTitle.style.color = state.winner.color;
-      spotlightExtra.textContent = state.currentTrack
-        ? `Réponse attendue : ${state.currentTrack}`
-        : 'Écoute sa réponse et valide Vrai ou Faux :';
+      spotlightExtra.textContent = state.currentTrack || '';
       judgeRow.classList.remove('hidden');
 
       const totalMs = state.guessDurationMs || 30000;
       const elapsedMs = Math.max(0, Math.min(totalMs, totalMs - (state.guessRemainingMs || 0)));
       const pct = ((elapsedMs / totalMs) * 100).toFixed(1);
       adminProgressWrap.classList.remove('hidden');
-      adminProgressLabel.textContent = 'En pause (buzz !)';
+      adminProgressLabel.textContent = 'En pause';
       adminProgressFill.classList.remove('is-urgent');
       adminProgressFill.style.width = `${pct}%`;
       if (adminProgressBullet) {
@@ -697,18 +678,16 @@
       spotlightTitle.style.color = '';
       const r = state.lastResult;
       const teamSuffix = r.teamName ? ` (${r.teamName})` : '';
-      spotlightSubtitle.textContent = r.correct ? '✅ BONNE RÉPONSE' : '❌ MAUVAISE RÉPONSE';
+      spotlightSubtitle.textContent = r.correct ? '✅ VRAI' : '❌ FAUX';
       spotlightTitle.textContent = r.correct
-        ? `+1 point pour ${r.pseudo}${teamSuffix}`
-        : `0 point pour ${r.pseudo}${teamSuffix}`;
-      spotlightExtra.textContent = r.correct
-        ? 'Extrait de 20s en cours ! Passe à la manche suivante quand tu es prêt.'
-        : 'Tu peux relancer en Rebond ou passer à la manche suivante.';
+        ? `+1 pt • ${r.pseudo}${teamSuffix}`
+        : `0 pt • ${r.pseudo}${teamSuffix}`;
+      spotlightExtra.textContent = state.revealedTrack || '';
       if (r.correct && state.celebrationEndsAt) {
         startAdminProgressLoop({
           totalMs: state.celebrationDurationMs || 20000,
           endsAt: state.celebrationEndsAt,
-          label: 'Extrait meilleur moment (20s)',
+          label: 'Son',
           urgentThresholdSec: 0
         });
       }
@@ -716,14 +695,13 @@
       spotlightTitle.style.color = '';
       if (state.teamMode && state.teamStandings.length > 0) {
         const topTeam = state.teamStandings[0];
-        spotlightSubtitle.textContent = '👑 FAMILLE GAGNANTE';
+        spotlightSubtitle.textContent = '👑 VAINQUEUR';
         spotlightTitle.textContent = `${topTeam.emblem} ${topTeam.name} (${topTeam.score} pts)`;
       } else {
         const leader = state.players[0];
-        spotlightSubtitle.textContent = '🏆 CLASSEMENT FINAL';
-        spotlightTitle.textContent = leader ? `Victoire : ${leader.pseudo} (${leader.score} pts)` : 'Partie terminée';
+        spotlightSubtitle.textContent = '🏆 VAINQUEUR';
+        spotlightTitle.textContent = leader ? `${leader.pseudo} (${leader.score} pts)` : 'Terminée';
       }
-      spotlightExtra.textContent = 'Le podium est affiché sur tous les écrans.';
     }
 
     if (state.phase !== 'buzzed') {
@@ -733,7 +711,7 @@
     const canStartRound = state.phase === 'lobby' || state.phase === 'waiting' || state.phase === 'result';
     btnStartCountdown.classList.toggle('hidden', !canStartRound);
     btnStartCountdown.textContent = state.phase === 'lobby'
-      ? '🎬 Lancer la partie (5-4-3-2-1-GO)'
+      ? '🎬 Lancer (5-4-3-2-1-GO)'
       : '⚡ Manche suivante (5-4-3-2-1-GO)';
 
     btnArmDirect.classList.toggle('hidden', !canStartRound);
@@ -767,7 +745,7 @@
     if (state.players.length === 0) {
       adminPlayersList.innerHTML = `
         <p style="color:var(--text-muted);font-size:0.92rem;text-align:center;padding:12px 0">
-          Aucun joueur connecté pour l’instant.
+          Aucun joueur connecté.
         </p>
       `;
     } else {
@@ -789,9 +767,9 @@
           <div class="admin-player-actions">
             ${state.teamMode ? `<select class="team-mini-select" data-act="team">${teamOptions}</select>` : ''}
             <span class="score-val" style="margin:0 4px">${p.score} pt${p.score > 1 ? 's' : ''}</span>
-            <button class="mini-btn" data-act="minus" title="Retirer 1 point">-1</button>
-            <button class="mini-btn" data-act="plus" title="Ajouter 1 point">+1</button>
-            <button class="mini-btn is-kick" data-act="kick" title="Exclure ce joueur">✕</button>
+            <button class="mini-btn" data-act="minus" title="-1">-1</button>
+            <button class="mini-btn" data-act="plus" title="+1">+1</button>
+            <button class="mini-btn is-kick" data-act="kick" title="Exclure">✕</button>
           </div>
         `;
 

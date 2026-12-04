@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=4" />
+  <link rel="stylesheet" href="css/style.css?v=5" />
 </head>
 <body>
   <header class="topbar">
@@ -17,10 +17,6 @@
     </div>
     <div class="topbar-actions">
       <button id="muteBtn" class="icon-btn" type="button" title="Activer/couper les sons">🔊</button>
-      <div id="connStatus" class="status-pill">
-        <span class="status-dot"></span>
-        <span id="connStatusText">Prêt</span>
-      </div>
     </div>
   </header>
 
@@ -28,49 +24,33 @@
     <!-- 1. CONNEXION -->
     <section id="viewLogin" class="card">
       <h1 class="hero-title">Entre dans le Cercle</h1>
-      <p class="subtitle">Choisis ton pseudo, ton style de buzzer et ton son avant que le Parrain ne lance la partie.</p>
+      <p class="subtitle">Entre ton pseudo et choisis ton buzzer.</p>
 
       <div id="loginError" class="error-msg hidden"></div>
 
       <form id="loginForm" autocomplete="off">
         <div id="roomField" class="field hidden">
-          <label for="roomInput">Mot de passe du club (Salle)</label>
+          <label for="roomInput">Code de la salle</label>
           <input id="roomInput" class="input" type="text" maxlength="12" placeholder="Ex: NANA" value="NANA" />
         </div>
 
         <div class="field">
           <label for="pseudoInput">Ton pseudo</label>
-          <input id="pseudoInput" class="input" type="text" maxlength="24" placeholder="Ex: Don Nana, Al, Vito..." required autofocus />
+          <input id="pseudoInput" class="input" type="text" maxlength="24" placeholder="Ex: Nana, Alex, Léo..." required autofocus />
         </div>
 
         <div id="loginTeamField" class="field hidden">
-          <label>Choisis ta Famille (Équipe)</label>
+          <label>Choisis ta Famille</label>
           <div id="loginTeamGrid" class="team-grid"></div>
         </div>
 
         <div class="field">
-          <label>Design de ton Buzzer</label>
+          <label>Style du Buzzer</label>
           <div id="stylePickerGrid" class="picker-grid"></div>
         </div>
 
-        <div class="field">
-          <label for="soundSelect">Son de ton Buzzer</label>
-          <div class="sound-row">
-            <select id="soundSelect" class="sound-select"></select>
-            <button id="testSoundBtn" class="btn btn-secondary btn-sm" type="button">▶ Tester</button>
-          </div>
-
-          <div id="customSoundBox" class="custom-audio-box hidden">
-            <label for="customSoundInput" style="margin-bottom:6px;cursor:pointer;display:block">
-              📁 Importer ton propre son (MP3 / WAV / OGG)
-            </label>
-            <input id="customSoundInput" type="file" accept="audio/*" style="width:100%;font-size:0.84rem;color:var(--text-muted)" />
-            <div id="customSoundStatus" style="font-size:0.78rem;color:var(--gold-light);margin-top:6px"></div>
-          </div>
-        </div>
-
         <button id="joinBtn" class="btn btn-primary btn-block" type="submit">
-          Rejoindre la table →
+          Rejoindre →
         </button>
       </form>
     </section>
@@ -78,7 +58,7 @@
     <!-- 2. LOBBY & GAME -->
     <section id="viewGame" class="hidden">
       <div id="audioUnlockBar" class="audio-unlock-bar hidden">
-        <span>🔊 Autorise l’audio sur ton téléphone pour entendre la musique</span>
+        <span>🔊 Active l’audio pour entendre la musique</span>
         <button id="btnUnlockAudio" class="btn btn-primary btn-sm" type="button">Activer</button>
       </div>
 
@@ -100,9 +80,9 @@
       <div id="stageLobby" class="card">
         <div class="lobby-pulse">
           <div class="pulse-ring">🥃</div>
-          <h2 style="font-size:1.3rem;font-weight:800;margin-bottom:6px;color:var(--gold-light)">Tu es à table !</h2>
+          <h2 style="font-size:1.3rem;font-weight:800;margin-bottom:6px;color:var(--gold-light)">Connecté</h2>
           <p style="color:var(--text-muted);font-size:0.92rem">
-            En attente que le Parrain (admin) lance la partie…
+            En attente du lancement de la partie…
           </p>
 
           <div id="lobbyTeamPickerWrap" class="hidden" style="width:100%;margin-top:16px;text-align:left">
@@ -120,12 +100,9 @@
       <div id="stageCountdown" class="card hidden">
         <div class="countdown-stage">
           <div style="font-size:0.85rem;text-transform:uppercase;letter-spacing:0.14em;color:var(--gold);font-weight:700;margin-bottom:12px">
-            Prépare ton doigt…
+            Prépare-toi…
           </div>
           <div id="countdownNumber" class="countdown-num">5</div>
-          <p style="color:var(--text-muted);font-size:0.95rem;margin-top:14px">
-            La musique démarre dès le GO !
-          </p>
         </div>
       </div>
 
@@ -133,11 +110,11 @@
       <div id="stageBuzzer" class="card hidden">
         <div class="buzzer-stage">
           <div id="buzzerStatusText" class="buzzer-status-text">Prépare-toi…</div>
-          <div id="buzzerSubtext" class="buzzer-subtext">Le Parrain va ouvrir les buzzers</div>
+          <div id="buzzerSubtext" class="buzzer-subtext"></div>
 
           <div id="playerProgressWrap" class="round-progress-wrap hidden" style="margin:0 auto 18px">
             <div class="round-progress-meta">
-              <span id="playerProgressLabel">Temps pour buzzer</span>
+              <span id="playerProgressLabel">Temps</span>
               <span id="playerProgressTime">0:00 / 0:30</span>
             </div>
             <div class="bullet-bar-row">
@@ -166,12 +143,12 @@
         </div>
 
         <div id="teamBoardWrap" class="mini-board hidden">
-          <h3>Classement des Familles</h3>
+          <h3>Familles</h3>
           <div id="liveTeamBoard"></div>
         </div>
 
         <div class="mini-board">
-          <h3>Classement individuel</h3>
+          <h3>Classement</h3>
           <div id="liveScoreboard"></div>
         </div>
       </div>
@@ -180,27 +157,27 @@
       <div id="stageFinished" class="card hidden">
         <div style="text-align:center">
           <div style="font-size:2.3rem">👑</div>
-          <h2 class="hero-title" style="font-size:1.65rem">Fin de la Soirée</h2>
-          <p id="finishedSubtitle" class="subtitle" style="margin-bottom:10px">Le Cercle rend son verdict</p>
+          <h2 class="hero-title" style="font-size:1.65rem">Fin de partie</h2>
+          <p id="finishedSubtitle" class="subtitle" style="margin-bottom:10px"></p>
         </div>
         <div id="podiumContainer" class="podium"></div>
         <div id="finalTeamWrap" class="mini-board hidden" style="margin-top:8px">
-          <h3>Classement des Familles</h3>
+          <h3>Familles</h3>
           <div id="finalTeamBoard"></div>
         </div>
         <div class="mini-board" style="margin-top:8px">
-          <h3>Classement individuel</h3>
+          <h3>Classement</h3>
           <div id="finalScoreboard"></div>
         </div>
       </div>
     </section>
   </main>
 
-  <script src="js/engine.js?v=4"></script>
-  <script src="js/sound.js?v=4"></script>
-  <script src="js/fx.js?v=4"></script>
-  <script src="js/music.js?v=4"></script>
-  <script src="js/transport.js?v=4"></script>
-  <script src="js/player.js?v=4"></script>
+  <script src="js/engine.js?v=5"></script>
+  <script src="js/sound.js?v=5"></script>
+  <script src="js/fx.js?v=5"></script>
+  <script src="js/music.js?v=5"></script>
+  <script src="js/transport.js?v=5"></script>
+  <script src="js/player.js?v=5"></script>
 </body>
 </html>

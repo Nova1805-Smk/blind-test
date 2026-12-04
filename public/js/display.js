@@ -169,7 +169,7 @@
     if (state.phase === 'countdown' && state.countdownEndsAt) {
       tvRoundTag.textContent = `Manche ${state.round}`;
       tvEmoji.textContent = '⏳';
-      tvSub.textContent = 'Préparez-vous… La musique démarre au GO !';
+      tvSub.textContent = 'Préparez-vous…';
       startTvCountdown(state.countdownEndsAt);
     } else {
       stopTvCountdown();
@@ -178,29 +178,29 @@
     if (state.phase === 'lobby') {
       tvRoundTag.textContent = 'Salle d’attente';
       tvEmoji.textContent = '🥃';
-      tvTitle.textContent = 'Bienvenue au Speakeasy';
-      tvSub.textContent = 'Rejoignez la table avec votre pseudo et choisissez votre buzzer !';
+      tvTitle.textContent = 'Le Speakeasy';
+      tvSub.textContent = 'Scannez le QR code pour rejoindre';
     } else if (state.phase === 'waiting') {
       tvRoundTag.textContent = `Manche ${state.round || 1}`;
       if (state.roundTimedOut) {
         tvEmoji.textContent = '⏱';
         tvTitle.textContent = 'Temps écoulé !';
-        tvSub.textContent = 'Personne n’a buzzé dans les 30 secondes — musique en pause';
+        tvSub.textContent = 'Personne n’a buzzé';
       } else {
         tvEmoji.textContent = '⏳';
-        tvTitle.textContent = 'Silence dans la salle…';
-        tvSub.textContent = 'La manche va démarrer d’un instant à l’autre';
+        tvTitle.textContent = 'Préparez-vous…';
+        tvSub.textContent = '';
       }
     } else if (state.phase === 'armed') {
       tvRoundTag.textContent = `Manche ${state.round}`;
       tvEmoji.textContent = '⚡';
       tvTitle.textContent = 'BUZZEZ !';
-      tvSub.textContent = '30 secondes max pour trouver le titre !';
+      tvSub.textContent = '';
       if (state.guessEndsAt) {
         startTvProgress({
           totalMs: state.guessDurationMs || 30000,
           endsAt: state.guessEndsAt,
-          label: 'Temps pour buzzer',
+          label: 'Temps',
           urgentThresholdSec: 5
         });
       }
@@ -210,14 +210,14 @@
       tvTitle.textContent = state.winner.pseudo;
       tvTitle.style.color = state.winner.color;
       tvSub.textContent = state.winner.teamName
-        ? `A buzzé en premier pour ${state.winner.teamName} !`
+        ? `A buzzé pour ${state.winner.teamName}`
         : 'A buzzé en premier !';
 
       const totalMs = state.guessDurationMs || 30000;
       const elapsedMs = Math.max(0, Math.min(totalMs, totalMs - (state.guessRemainingMs || 0)));
       const pct = ((elapsedMs / totalMs) * 100).toFixed(1);
       tvProgressWrap.classList.remove('hidden');
-      tvProgressLabel.textContent = 'En pause (buzz !)';
+      tvProgressLabel.textContent = 'En pause';
       tvProgressFill.classList.remove('is-urgent');
       tvProgressFill.style.width = `${pct}%`;
       if (tvProgressBullet) {
@@ -230,7 +230,7 @@
       if (buzzKey !== lastTvBuzzKey) {
         lastTvBuzzKey = buzzKey;
         if (window.SoundFX) {
-          window.SoundFX.buzzWin(state.winner.buzzerSound, state.winner.buzzerCustomAudio);
+          window.SoundFX.buzzWin();
         }
       }
     } else if (state.phase === 'result' && state.lastResult) {
@@ -238,14 +238,14 @@
       const teamSuffix = r.teamName ? ` (${r.teamName})` : '';
       tvRoundTag.textContent = `Manche ${state.round}`;
       tvEmoji.textContent = r.correct ? '🥂' : '❌';
-      tvTitle.textContent = r.correct ? `+1 point pour ${r.pseudo}${teamSuffix} !` : `Raté pour ${r.pseudo}${teamSuffix} !`;
-      tvSub.textContent = r.correct ? 'Extrait 20s au meilleur moment !' : '0 point sur ce coup-là';
+      tvTitle.textContent = r.correct ? `+1 point pour ${r.pseudo}${teamSuffix}` : `Raté pour ${r.pseudo}${teamSuffix}`;
+      tvSub.textContent = '';
 
       if (r.correct && state.celebrationEndsAt) {
         startTvProgress({
           totalMs: state.celebrationDurationMs || 20000,
           endsAt: state.celebrationEndsAt,
-          label: 'Extrait meilleur moment (20s)',
+          label: 'Son',
           urgentThresholdSec: 0
         });
       }

@@ -145,6 +145,20 @@ describe('BlindTestEngine', () => {
     // Switch Vito's team via prefs
     game.setPlayerPrefs(p2.id, { teamId: 'famiglia' });
     assert.equal(game.state.players.get(p2.id).teamId, 'famiglia');
+
+    // Random team assignment & shuffle
+    game.configureTeams({ enabled: true, assignment: 'random' });
+    assert.equal(game.getPublicSnapshot().teamAssignment, 'random');
+    const p3 = game.joinPlayer({ pseudo: 'Lina', teamId: 'famiglia' }).player;
+    const p4 = game.joinPlayer({ pseudo: 'Max', teamId: 'famiglia' }).player;
+    assert.ok(p3.teamId && p4.teamId);
+    game.shufflePlayersIntoTeams();
+    const counts = new Map();
+    for (const p of game.state.players.values()) {
+      counts.set(p.teamId, (counts.get(p.teamId) || 0) + 1);
+    }
+    assert.equal(counts.get('famiglia'), 2);
+    assert.equal(counts.get('syndicat'), 2);
   });
 
   it('stores custom buzzer audio cleanly and reveals cover only after validation', () => {
