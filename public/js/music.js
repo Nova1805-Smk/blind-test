@@ -43,11 +43,30 @@
   }
 
   function parseDeezerPlaylistId(raw) {
-    const str = String(raw || '').trim();
+    let str = String(raw || '').trim();
+    try {
+      str = decodeURIComponent(str);
+    } catch {
+      // keep raw
+    }
     const m1 = /playlist\/(\d+)/i.exec(str);
     if (m1) return m1[1];
     const m2 = /^(\d+)$/.exec(str);
     if (m2) return m2[1];
+    return null;
+  }
+
+  function isDeezerShortLink(raw) {
+    return /^https?:\/\/(link\.deezer\.com|dzr\.page\.link|deezer\.page\.link)\//i.test(String(raw || '').trim());
+  }
+
+  async function resolveShortLinkBrowser(shortUrl) {
+    const res = await fetch(`https://unshorten.me/json/${encodeURIComponent(shortUrl.trim())}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data && data.resolved_url) {
+      return parseDeezerPlaylistId(data.resolved_url);
+    }
     return null;
   }
 
@@ -74,7 +93,7 @@
   }
 
   async function fetchDeezerPlaylist(rawInput, serverBaseUrl) {
-    const id = parseDeezerPlaylistId(rawInput);
+    let id = parseDeezerPlaylistId(rawInput);
 
     if (!id && serverBaseUrl !== null && serverBaseUrl !== undefined) {
       const res = await fetch(`${serverBaseUrl}/api/deezer/playlist?url=${encodeURIComponent(rawInput)}`);
@@ -85,8 +104,16 @@
       return normalizeDeezerPlaylist(data.playlist);
     }
 
+    if (!id && isDeezerShortLink(rawInput)) {
+      try {
+        id = await resolveShortLinkBrowser(rawInput);
+      } catch {
+        id = null;
+      }
+    }
+
     if (!id) {
-      throw new Error('Colle un lien deezer.com/playlist/12345... ou l’ID de la playlist.');
+      throw new Error('Impossible de lire ce lien court. Colle un lien deezer.com/playlist/... ou l’ID numérique de ta playlist.');
     }
 
     const data = await jsonpRequest(`https://api.deezer.com/playlist/${id}`);

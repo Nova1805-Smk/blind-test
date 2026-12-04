@@ -220,7 +220,13 @@ function createServer(options = {}) {
         let playlistId = (/playlist\/(\d+)/.exec(rawUrl) || /^(\d+)$/.exec(rawUrl.trim()) || [])[1];
         if (!playlistId && /^https?:\/\/(link\.deezer\.com|dzr\.page\.link|deezer\.page\.link)\//i.test(rawUrl)) {
           const redirectRes = await fetch(rawUrl, { method: 'GET', redirect: 'follow' });
-          playlistId = (/playlist\/(\d+)/.exec(redirectRes.url) || [])[1];
+          let resolved = redirectRes.url;
+          try {
+            resolved = decodeURIComponent(resolved);
+          } catch {
+            // keep raw
+          }
+          playlistId = (/playlist\/(\d+)/.exec(resolved) || [])[1];
         }
         if (!playlistId) {
           sendJson(res, 400, { ok: false, error: 'Lien ou ID de playlist Deezer invalide.' });
