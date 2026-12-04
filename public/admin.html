@@ -49,7 +49,7 @@
   <!-- Main Admin Console -->
   <main id="viewAdmin" class="admin-shell hidden">
     <div class="admin-grid">
-      <!-- LEFT: GAME CONTROL, AUDIO DECK (DEEZER + MP3) & TEAMS -->
+      <!-- LEFT: GAME CONTROL, DEEZER PLAYLIST & TEAMS -->
       <div class="stack">
         <section class="card">
           <div class="card-title">
@@ -76,8 +76,8 @@
           </div>
 
           <div id="primaryActions" class="controls-bar" style="justify-content:center">
-            <button id="btnStart" class="btn btn-primary" type="button">🚀 Lancer la partie</button>
-            <button id="btnArm" class="btn btn-cyan hidden" type="button">⚡ Ouvrir le buzzer</button>
+            <button id="btnStartCountdown" class="btn btn-primary" type="button">🎬 Lancer la partie (5-4-3-2-1-GO)</button>
+            <button id="btnArmDirect" class="btn btn-secondary btn-sm hidden" type="button">⚡ Sans décompte</button>
             <button id="btnRebound" class="btn btn-primary hidden" type="button">🔁 Rebond (Ouvrir aux autres)</button>
             <button id="btnCancelBuzz" class="btn btn-secondary btn-sm hidden" type="button">↺ Annuler ce buzz</button>
             <button id="btnSkip" class="btn btn-secondary btn-sm hidden" type="button">⏭ Passer la manche</button>
@@ -86,16 +86,15 @@
           </div>
         </section>
 
-        <!-- Régie Audio: Deezer Live + MP3 Perso -->
+        <!-- Playlist Deezer en direct -->
         <section class="card">
           <div class="card-title">
-            <span>🎧 Régie Audio (Deezer & MP3 Perso)</span>
-            <span id="deckCountBadge" class="badge-mode">0 piste</span>
+            <span>🎧 Playlist Deezer (en direct)</span>
+            <span id="deckCountBadge" class="badge-mode">0 titre</span>
           </div>
 
-          <!-- Deezer Playlist Import -->
-          <div class="field" style="margin-bottom:12px">
-            <label for="deezerUrlInput">Lien playlist Deezer publique (extraits 30s + titres en direct)</label>
+          <div class="field" style="margin-bottom:10px">
+            <label for="deezerUrlInput">Lien de ta playlist Deezer publique</label>
             <div class="url-copy-row">
               <input id="deezerUrlInput" class="input" type="text" placeholder="https://www.deezer.com/fr/playlist/1313621735" />
               <button id="btnLoadDeezer" class="btn btn-primary btn-sm" type="button">Charger</button>
@@ -103,56 +102,32 @@
             <div id="deezerStatus" style="font-size:0.8rem;color:var(--text-muted);margin-top:6px"></div>
           </div>
 
-          <!-- Local MP3 Upload / Drop -->
-          <label id="mp3DropZone" class="file-drop-zone" for="mp3FilesInput">
-            <span style="font-size:1.35rem">📁</span>
-            <span style="font-weight:700;font-size:0.9rem;color:var(--gold-light)">Importer ou glisser des MP3 / WAV perso</span>
-            <span style="font-size:0.78rem;color:var(--text-muted)">Les noms des fichiers deviennent automatiquement les titres secrets</span>
-            <input id="mp3FilesInput" type="file" accept="audio/*" multiple class="hidden" />
-          </label>
-
-          <!-- Audio Deck Controls -->
+          <!-- Current Track Live Preview (Admin Only) -->
           <div id="deckPlayerBox" class="deck-player hidden">
             <div class="deck-now">
               <img id="deckCover" class="deck-cover hidden" alt="Pochette" />
               <div style="min-width:0;flex:1">
+                <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--gold);font-weight:700">
+                  Titre en cours (visible uniquement par toi)
+                </div>
                 <div id="deckTrackTitle" style="font-weight:800;color:var(--gold-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Aucune piste</div>
-                <div id="deckTrackSub" style="font-size:0.78rem;color:var(--text-muted)">0:00 / 0:00</div>
+                <div id="deckTrackSub" style="font-size:0.78rem;color:var(--text-muted)">Prêt • Extrait 30s (15s bonus après bonne réponse)</div>
               </div>
-              <button id="btnPlayArm" class="btn btn-cyan btn-sm" type="button" title="Jouer l'extrait et ouvrir le buzzer">▶ Lancer + Buzzer</button>
             </div>
 
-            <input id="deckProgress" class="deck-progress" type="range" min="0" max="100" value="0" />
-
             <div class="deck-controls">
-              <button id="btnDeckPlay" class="btn btn-primary btn-sm" type="button">▶ Play</button>
-              <button id="btnDeckNext" class="btn btn-secondary btn-sm" type="button">⏭ Suivante</button>
+              <button id="btnDeckNext" class="btn btn-secondary btn-sm" type="button">⏭ Piste suivante</button>
               <button id="btnDeckShuffle" class="btn btn-secondary btn-sm" type="button">🔀 Mélanger</button>
-              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;color:var(--text-muted);margin-left:auto;cursor:pointer">
-                <input id="chkAutoPause" type="checkbox" checked /> Pause auto au buzz
-              </label>
             </div>
 
             <div id="deckList" class="deck-list"></div>
           </div>
 
-          <!-- Manual Secret Title Override -->
-          <div class="field" style="margin-top:14px;margin-bottom:6px">
-            <label for="currentTrackInput">Titre secret de la manche en cours</label>
-            <div class="url-copy-row">
-              <input id="currentTrackInput" class="input" type="text" placeholder="Ex: Frank Sinatra - Fly Me To The Moon" />
-              <button id="btnNextFromList" class="btn btn-secondary btn-sm" type="button" title="Prendre la ligne suivante du pense-bête">Suivante ⬇</button>
-            </div>
+          <!-- Fallback manual title -->
+          <div class="field" style="margin-top:14px;margin-bottom:0">
+            <label for="currentTrackInput">Titre secret de la manche (auto-rempli par Deezer)</label>
+            <input id="currentTrackInput" class="input" type="text" placeholder="Ex: Daft Punk - One More Time" />
           </div>
-
-          <details>
-            <summary style="cursor:pointer;color:var(--text-muted);font-size:0.84rem;font-weight:600">
-              📋 Pense-bête texte manuel (1 titre par ligne)
-            </summary>
-            <div style="margin-top:8px">
-              <textarea id="playlistBox" class="playlist-textarea" placeholder="Céline Dion - Pour que tu m'aimes encore&#10;Daft Punk - Get Lucky&#10;ABBA - Dancing Queen"></textarea>
-            </div>
-          </details>
         </section>
 
         <!-- Team Mode Card -->
@@ -222,16 +197,15 @@
               <span style="color:#333;font-size:0.85rem">Génération QR…</span>
             </div>
             <div id="shareHint" style="font-size:0.86rem;color:var(--text-muted)">
-              Scanne ce QR code ou partage directement :
+              Scanne ce QR code ou partage le lien :
             </div>
             <div class="url-copy-row">
               <input id="shareUrlInput" class="input" type="text" readonly />
               <button id="btnCopyUrl" class="btn btn-primary btn-sm" type="button">Copier</button>
             </div>
             <div class="share-actions-grid">
-              <button id="btnNativeShare" class="btn btn-secondary btn-sm" type="button">📤 AirDrop / Snap / Partager</button>
-              <a id="btnWhatsappShare" class="btn btn-secondary btn-sm" target="_blank" rel="noopener" style="text-decoration:none">💬 WhatsApp</a>
-              <button id="btnDownloadQr" class="btn btn-secondary btn-sm" type="button" style="grid-column:span 2">📥 Télécharger le QR Code (PNG)</button>
+              <button id="btnNativeShare" class="btn btn-secondary btn-sm" type="button">📤 Partager</button>
+              <button id="btnDownloadQr" class="btn btn-secondary btn-sm" type="button">📥 Télécharger l’image</button>
             </div>
           </div>
         </section>

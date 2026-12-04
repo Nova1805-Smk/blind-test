@@ -191,8 +191,16 @@
     let reqCounter = 0;
     let game = null;
     let broadcastCh = null;
+    let p2pCountdownTimer = null;
     let onStateCb = () => {};
     let onStatusCb = () => {};
+
+    function clearP2PCountdown() {
+      if (p2pCountdownTimer) {
+        clearTimeout(p2pCountdownTimer);
+        p2pCountdownTimer = null;
+      }
+    }
 
     function peerIdForRoom(code) {
       return `bt-anniv-${code.toUpperCase()}`;
@@ -515,13 +523,36 @@
         let result;
         switch (action) {
           case 'start':
+            clearP2PCountdown();
             result = game.startGame();
             break;
+          case 'countdown': {
+            clearP2PCountdown();
+            const sec = Math.max(1, Math.min(10, Number(payload.countdownSec) || 5));
+            result = game.startCountdown({
+              trackLabel: payload.trackLabel,
+              trackCover: payload.trackCover,
+              audioUrl: payload.audioUrl,
+              countdownSec: sec
+            });
+            if (result.ok) {
+              p2pCountdownTimer = setTimeout(() => {
+                p2pCountdownTimer = null;
+                if (game && game.state.phase === 'countdown') {
+                  game.armBuzzer();
+                  broadcastP2PState();
+                }
+              }, sec * 1000);
+            }
+            break;
+          }
           case 'arm':
+            clearP2PCountdown();
             result = game.armBuzzer({
               rebound: Boolean(payload.rebound),
               trackLabel: payload.trackLabel,
-              trackCover: payload.trackCover
+              trackCover: payload.trackCover,
+              audioUrl: payload.audioUrl
             });
             break;
           case 'judge':
@@ -531,10 +562,11 @@
             result = game.cancelBuzz();
             break;
           case 'skip':
+            clearP2PCountdown();
             result = game.skipRound({ reveal: Boolean(payload.reveal) });
             break;
           case 'setTrack':
-            result = game.setCurrentTrack(payload.trackLabel, payload.trackCover);
+            result = game.setCurrentTrack(payload.trackLabel, payload.trackCover, payload.audioUrl);
             break;
           case 'reveal':
             result = game.revealTrack(payload.trackLabel, payload.trackCover);
@@ -552,9 +584,11 @@
             result = game.setPlayerPrefs(payload.playerId, { teamId: payload.teamId });
             break;
           case 'finish':
+            clearP2PCountdown();
             result = game.finishGame();
             break;
           case 'reset':
+            clearP2PCountdown();
             result = game.resetGame({ keepPlayers: payload.keepPlayers !== false });
             break;
           default:

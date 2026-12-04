@@ -162,8 +162,12 @@
     },
     arm() {
       stopCustomAudio();
-      playTone({ freq: 440, duration: 0.11, type: 'triangle', gain: 0.14 });
-      playTone({ freq: 659.25, duration: 0.16, type: 'triangle', gain: 0.15, delay: 0.08 });
+      playTone({ freq: 587.33, duration: 0.12, type: 'triangle', gain: 0.16 });
+      playTone({ freq: 880, duration: 0.2, type: 'triangle', gain: 0.18, delay: 0.08 });
+    },
+    countdownTick(num) {
+      const freq = num <= 1 ? 659.25 : 440;
+      playTone({ freq, duration: 0.09, type: 'sine', gain: 0.12 });
     },
     playBuzz,
     playCustomAudio,

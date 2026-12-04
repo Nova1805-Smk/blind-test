@@ -25,69 +25,63 @@
   </header>
 
   <main class="player-shell">
-    <!-- 1. CONNEXION + HERO 3D -->
-    <section id="viewLogin">
-      <div class="gun3d-hero">
-        <div id="gunHeroContainer" class="gun3d-stage"></div>
-        <div class="gun3d-bar">
-          <span class="gun3d-bar-label">Vue éclatée 3D</span>
-          <input id="gunExplodeSlider" class="gun3d-slider" type="range" min="0" max="100" value="18" />
-          <button id="gunExplodeToggle" class="icon-btn" type="button" style="padding:4px 10px;font-size:0.74rem">Décomposer</button>
+    <!-- 1. CONNEXION -->
+    <section id="viewLogin" class="card">
+      <h1 class="hero-title">Entre dans le Cercle</h1>
+      <p class="subtitle">Choisis ton pseudo, ton style de buzzer et ton son avant que le Parrain ne lance la partie.</p>
+
+      <div id="loginError" class="error-msg hidden"></div>
+
+      <form id="loginForm" autocomplete="off">
+        <div id="roomField" class="field hidden">
+          <label for="roomInput">Mot de passe du club (Salle)</label>
+          <input id="roomInput" class="input" type="text" maxlength="12" placeholder="Ex: NANA" value="NANA" />
         </div>
-      </div>
 
-      <div class="card">
-        <h1 class="hero-title">Entre dans le Cercle</h1>
-        <p class="subtitle">Choisis ton pseudo, ton style de buzzer et ton son avant que le Parrain ne lance la partie.</p>
+        <div class="field">
+          <label for="pseudoInput">Ton pseudo</label>
+          <input id="pseudoInput" class="input" type="text" maxlength="24" placeholder="Ex: Don Nana, Al, Vito..." required autofocus />
+        </div>
 
-        <div id="loginError" class="error-msg hidden"></div>
+        <div id="loginTeamField" class="field hidden">
+          <label>Choisis ta Famille (Équipe)</label>
+          <div id="loginTeamGrid" class="team-grid"></div>
+        </div>
 
-        <form id="loginForm" autocomplete="off">
-          <div id="roomField" class="field hidden">
-            <label for="roomInput">Mot de passe du club (Salle)</label>
-            <input id="roomInput" class="input" type="text" maxlength="12" placeholder="Ex: NANA" value="NANA" />
+        <div class="field">
+          <label>Design de ton Buzzer</label>
+          <div id="stylePickerGrid" class="picker-grid"></div>
+        </div>
+
+        <div class="field">
+          <label for="soundSelect">Son de ton Buzzer</label>
+          <div class="sound-row">
+            <select id="soundSelect" class="sound-select"></select>
+            <button id="testSoundBtn" class="btn btn-secondary btn-sm" type="button">▶ Tester</button>
           </div>
 
-          <div class="field">
-            <label for="pseudoInput">Ton pseudo</label>
-            <input id="pseudoInput" class="input" type="text" maxlength="24" placeholder="Ex: Don Nana, Al, Vito..." required />
+          <div id="customSoundBox" class="custom-audio-box hidden">
+            <label for="customSoundInput" style="margin-bottom:6px;cursor:pointer;display:block">
+              📁 Importer ton propre son (MP3 / WAV / OGG)
+            </label>
+            <input id="customSoundInput" type="file" accept="audio/*" style="width:100%;font-size:0.84rem;color:var(--text-muted)" />
+            <div id="customSoundStatus" style="font-size:0.78rem;color:var(--gold-light);margin-top:6px"></div>
           </div>
+        </div>
 
-          <div id="loginTeamField" class="field hidden">
-            <label>Choisis ta Famille (Équipe)</label>
-            <div id="loginTeamGrid" class="team-grid"></div>
-          </div>
-
-          <div class="field">
-            <label>Design de ton Buzzer</label>
-            <div id="stylePickerGrid" class="picker-grid"></div>
-          </div>
-
-          <div class="field">
-            <label for="soundSelect">Son de ton Buzzer</label>
-            <div class="sound-row">
-              <select id="soundSelect" class="sound-select"></select>
-              <button id="testSoundBtn" class="btn btn-secondary btn-sm" type="button">▶ Tester</button>
-            </div>
-
-            <div id="customSoundBox" class="custom-audio-box hidden">
-              <label for="customSoundInput" style="margin-bottom:6px;cursor:pointer;display:block">
-                📁 Importer ton propre son (MP3 / WAV / OGG)
-              </label>
-              <input id="customSoundInput" type="file" accept="audio/*" style="width:100%;font-size:0.84rem;color:var(--text-muted)" />
-              <div id="customSoundStatus" style="font-size:0.78rem;color:var(--gold-light);margin-top:6px"></div>
-            </div>
-          </div>
-
-          <button id="joinBtn" class="btn btn-primary btn-block" type="submit">
-            Rejoindre la table →
-          </button>
-        </form>
-      </div>
+        <button id="joinBtn" class="btn btn-primary btn-block" type="submit">
+          Rejoindre la table →
+        </button>
+      </form>
     </section>
 
     <!-- 2. LOBBY & GAME -->
     <section id="viewGame" class="hidden">
+      <div id="audioUnlockBar" class="audio-unlock-bar hidden">
+        <span>🔊 Autorise l’audio sur ton téléphone pour entendre la musique</span>
+        <button id="btnUnlockAudio" class="btn btn-primary btn-sm" type="button">Activer</button>
+      </div>
+
       <div class="player-bar">
         <div class="player-identity">
           <div id="myAvatar" class="avatar">?</div>
@@ -119,6 +113,19 @@
           </div>
 
           <div id="lobbyPlayers" class="chip-list"></div>
+        </div>
+      </div>
+
+      <!-- Countdown 5-4-3-2-1-GO -->
+      <div id="stageCountdown" class="card hidden">
+        <div class="countdown-stage">
+          <div style="font-size:0.85rem;text-transform:uppercase;letter-spacing:0.14em;color:var(--gold);font-weight:700;margin-bottom:12px">
+            Prépare ton doigt…
+          </div>
+          <div id="countdownNumber" class="countdown-num">5</div>
+          <p style="color:var(--text-muted);font-size:0.95rem;margin-top:14px">
+            La musique démarre dès le GO !
+          </p>
         </div>
       </div>
 
@@ -174,7 +181,7 @@
   <script src="js/engine.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/fx.js"></script>
-  <script src="js/gun3d.js"></script>
+  <script src="js/music.js"></script>
   <script src="js/transport.js"></script>
   <script src="js/player.js"></script>
 </body>

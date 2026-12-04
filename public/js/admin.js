@@ -31,8 +31,8 @@
   const judgeRow = document.getElementById('judgeRow');
   const buzzQueueBox = document.getElementById('buzzQueueBox');
 
-  const btnStart = document.getElementById('btnStart');
-  const btnArm = document.getElementById('btnArm');
+  const btnStartCountdown = document.getElementById('btnStartCountdown');
+  const btnArmDirect = document.getElementById('btnArmDirect');
   const btnRebound = document.getElementById('btnRebound');
   const btnCancelBuzz = document.getElementById('btnCancelBuzz');
   const btnSkip = document.getElementById('btnSkip');
@@ -43,23 +43,17 @@
   const btnFinish = document.getElementById('btnFinish');
   const btnResetScores = document.getElementById('btnResetScores');
 
-  // Audio Deck Elements (Deezer + Local MP3)
+  // Deezer Playlist Elements
   const deckCountBadge = document.getElementById('deckCountBadge');
   const deezerUrlInput = document.getElementById('deezerUrlInput');
   const btnLoadDeezer = document.getElementById('btnLoadDeezer');
   const deezerStatus = document.getElementById('deezerStatus');
-  const mp3DropZone = document.getElementById('mp3DropZone');
-  const mp3FilesInput = document.getElementById('mp3FilesInput');
   const deckPlayerBox = document.getElementById('deckPlayerBox');
   const deckCover = document.getElementById('deckCover');
   const deckTrackTitle = document.getElementById('deckTrackTitle');
   const deckTrackSub = document.getElementById('deckTrackSub');
-  const btnPlayArm = document.getElementById('btnPlayArm');
-  const deckProgress = document.getElementById('deckProgress');
-  const btnDeckPlay = document.getElementById('btnDeckPlay');
   const btnDeckNext = document.getElementById('btnDeckNext');
   const btnDeckShuffle = document.getElementById('btnDeckShuffle');
-  const chkAutoPause = document.getElementById('chkAutoPause');
   const deckList = document.getElementById('deckList');
 
   const teamModeBadge = document.getElementById('teamModeBadge');
@@ -72,8 +66,6 @@
   const adminTeamStandings = document.getElementById('adminTeamStandings');
 
   const currentTrackInput = document.getElementById('currentTrackInput');
-  const btnNextFromList = document.getElementById('btnNextFromList');
-  const playlistBox = document.getElementById('playlistBox');
 
   const playerCountBadge = document.getElementById('playerCountBadge');
   const adminPlayersList = document.getElementById('adminPlayersList');
@@ -83,18 +75,26 @@
   const shareUrlInput = document.getElementById('shareUrlInput');
   const btnCopyUrl = document.getElementById('btnCopyUrl');
   const btnNativeShare = document.getElementById('btnNativeShare');
-  const btnWhatsappShare = document.getElementById('btnWhatsappShare');
   const btnDownloadQr = document.getElementById('btnDownloadQr');
 
   let adminPin = '';
   let currentState = null;
   let lastBuzzedRoundKey = '';
-  let activeTrackCover = null;
-  let deck = window.SpeakeasyMusic ? window.SpeakeasyMusic.createAudioDeck() : null;
+  let adminCountdownInterval = null;
+  let lastTickVal = null;
 
-  // Sound mute button
+  // Deezer playlist state
+  let dzTracks = [];
+  let dzIndex = -1;
+
+  const syncedAudio = window.SpeakeasyMusic
+    ? window.SpeakeasyMusic.createSyncedAudioPlayer()
+    : null;
+
   function updateMuteUI() {
-    muteBtn.textContent = window.SoundFX.isMuted() ? '🔇' : '🔊';
+    const muted = window.SoundFX.isMuted();
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+    if (syncedAudio) syncedAudio.setMuted(muted);
   }
   updateMuteUI();
   muteBtn.addEventListener('click', () => {
@@ -194,6 +194,7 @@
   gateForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     window.SoundFX.unlock();
+    if (syncedAudio) syncedAudio.unlock();
     const val = gateInput.value.trim();
     if (!val) return;
     if (cfg.mode === 'p2p') {
@@ -203,7 +204,7 @@
     }
   });
 
-  // ==================== QR CODE & NATIVE SHARING ====================
+  // ==================== QR CODE & SIMPLE SHARE ====================
   async function setupShareUrl(roomCode) {
     let playerUrl = '';
     const baseDir = window.location.href.split('?')[0].replace(/\/admin(\.html)?$/, '/');
@@ -231,7 +232,6 @@
     shareUrlInput.value = playerUrl;
     if (window.QrHelper) {
       window.QrHelper.renderQrCanvas(qrFrame, playerUrl, 180);
-      btnWhatsappShare.href = window.QrHelper.getWhatsAppShareUrl(playerUrl);
     }
   }
 
@@ -255,7 +255,7 @@
     });
     if (res.ok && res.method === 'clipboard') {
       btnNativeShare.textContent = 'Lien copié ✓';
-      setTimeout(() => { btnNativeShare.textContent = '📤 AirDrop / Snap / Partager'; }, 1800);
+      setTimeout(() => { btnNativeShare.textContent = '📤 Partager'; }, 1600);
     }
   });
 
@@ -265,186 +265,158 @@
     }
   });
 
-  // ==================== AUDIO DECK (DEEZER + MP3 PERSO) ====================
-  function formatTime(sec) {
-    const s = Math.max(0, Math.floor(sec || 0));
-    const m = Math.floor(s / 60);
-    const r = s % 60;
-    return `${m}:${r < 10 ? '0' : ''}${r}`;
-  }
+  // ==================== DEEZER LIVE PLAYLIST ====================
+  function renderDeezerDeck() {
+    deckCountBadge.textContent = `${dzTracks.length} titre${dzTracks.length > 1 ? 's' : ''}`;
+    deckPlayerBox.classList.toggle('hidden', dzTracks.length === 0);
 
-  function syncTrackToEngine(track) {
-    if (!track) return;
-    currentTrackInput.value = track.label;
-    activeTrackCover = track.cover || null;
-    runAction('setTrack', { trackLabel: track.label, trackCover: activeTrackCover });
-  }
-
-  if (deck) {
-    deck.onUpdate((d) => {
-      deckCountBadge.textContent = `${d.tracks.length} piste${d.tracks.length > 1 ? 's' : ''}`;
-      deckPlayerBox.classList.toggle('hidden', d.tracks.length === 0);
-
-      if (d.currentTrack) {
-        deckTrackTitle.textContent = d.currentTrack.label;
-        if (d.currentTrack.cover) {
-          deckCover.src = d.currentTrack.cover;
-          deckCover.classList.remove('hidden');
-        } else {
-          deckCover.classList.add('hidden');
-        }
-      }
-
-      deckTrackSub.textContent = `${formatTime(d.currentTime)} / ${formatTime(d.duration)}`;
-      deckProgress.value = d.duration > 0 ? String((d.currentTime / d.duration) * 100) : '0';
-      btnDeckPlay.textContent = d.playing ? '⏸ Pause' : '▶ Play';
-
-      deckList.innerHTML = '';
-      d.tracks.forEach((t, idx) => {
-        const item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'deck-item' + (idx === d.currentIndex ? ' is-active' : '');
-        item.innerHTML = `
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${idx + 1}. ${escapeHtml(t.label)}</span>
-          <span>${t.source === 'deezer' ? '🎧' : '📁'}</span>
-        `;
-        item.addEventListener('click', () => {
-          const selected = deck.select(idx);
-          syncTrackToEngine(selected);
-          deck.play(idx).catch(() => {});
-        });
-        deckList.appendChild(item);
-      });
-    });
-
-    btnLoadDeezer.addEventListener('click', async () => {
-      const raw = deezerUrlInput.value.trim();
-      if (!raw) return;
-      btnLoadDeezer.disabled = true;
-      deezerStatus.textContent = 'Connexion à Deezer…';
-      try {
-        const serverBase = cfg.mode === 'server' ? (cfg.serverUrl || '') : null;
-        const result = await window.SpeakeasyMusic.fetchDeezerPlaylist(raw, serverBase);
-        if (result.tracks.length === 0) {
-          deezerStatus.textContent = 'Aucun extrait 30s disponible dans cette playlist.';
-          return;
-        }
-        deck.setDeezerTracks(result.tracks, true);
-        syncTrackToEngine(deck.getCurrentTrack());
-        deezerStatus.textContent = `✓ "${result.playlistTitle}" chargée (${result.tracks.length} extraits prêts)`;
-      } catch (err) {
-        deezerStatus.textContent = `✕ ${err.message}`;
-      } finally {
-        btnLoadDeezer.disabled = false;
-      }
-    });
-
-    mp3FilesInput.addEventListener('change', () => {
-      const count = deck.addLocalFiles(mp3FilesInput.files);
-      if (count > 0 && deck.getCurrentTrack()) {
-        syncTrackToEngine(deck.getCurrentTrack());
-      }
-      mp3FilesInput.value = '';
-    });
-
-    ['dragenter', 'dragover'].forEach((ev) => {
-      mp3DropZone.addEventListener(ev, (e) => {
-        e.preventDefault();
-        mp3DropZone.classList.add('is-dragover');
-      });
-    });
-    ['dragleave', 'drop'].forEach((ev) => {
-      mp3DropZone.addEventListener(ev, (e) => {
-        e.preventDefault();
-        mp3DropZone.classList.remove('is-dragover');
-      });
-    });
-    mp3DropZone.addEventListener('drop', (e) => {
-      const files = e.dataTransfer && e.dataTransfer.files;
-      if (files && files.length > 0) {
-        const count = deck.addLocalFiles(files);
-        if (count > 0 && deck.getCurrentTrack()) {
-          syncTrackToEngine(deck.getCurrentTrack());
-        }
-      }
-    });
-
-    btnDeckPlay.addEventListener('click', () => {
-      const curr = deck.getCurrentTrack();
-      if (!curr) return;
-      if (btnDeckPlay.textContent.includes('Pause')) {
-        deck.pause();
+    const curr = dzTracks[dzIndex] || null;
+    if (curr) {
+      deckTrackTitle.textContent = curr.label;
+      deckTrackSub.textContent = `Piste ${dzIndex + 1} / ${dzTracks.length} • Extrait Deezer 30s (15s bonus après validation)`;
+      if (curr.cover) {
+        deckCover.src = curr.cover;
+        deckCover.classList.remove('hidden');
       } else {
-        syncTrackToEngine(curr);
-        deck.play().catch(() => {});
+        deckCover.classList.add('hidden');
       }
-    });
+      currentTrackInput.value = curr.label;
+    }
 
-    btnDeckNext.addEventListener('click', () => {
-      const next = deck.next();
-      if (next) {
-        syncTrackToEngine(next);
-        deck.play().catch(() => {});
-      }
-    });
-
-    btnDeckShuffle.addEventListener('click', () => {
-      deck.shuffle();
-      syncTrackToEngine(deck.getCurrentTrack());
-    });
-
-    deckProgress.addEventListener('input', () => {
-      const curr = deck.getCurrentTrack();
-      if (!curr) return;
-      // Compute duration from audio element via ratio
-      const ratio = Number(deckProgress.value) / 100;
-      const parts = deckTrackSub.textContent.split('/');
-      if (parts[1]) {
-        const [m, s] = parts[1].trim().split(':').map(Number);
-        const total = (m || 0) * 60 + (s || 0);
-        if (total > 0) deck.seek(ratio * total);
-      }
-    });
-
-    btnPlayArm.addEventListener('click', async () => {
-      const curr = deck.getCurrentTrack();
-      if (!curr) return;
-      window.SoundFX.unlock();
-      if (currentState && currentState.phase === 'lobby') {
-        await runAction('start');
-      }
-      syncTrackToEngine(curr);
-      await deck.play().catch(() => {});
-      await runAction('arm', {
-        rebound: false,
-        trackLabel: curr.label,
-        trackCover: curr.cover || null
+    deckList.innerHTML = '';
+    dzTracks.forEach((t, idx) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'deck-item' + (idx === dzIndex ? ' is-active' : '');
+      item.innerHTML = `
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${idx + 1}. ${escapeHtml(t.label)}</span>
+        <span>${idx === dzIndex ? '▶ Sélectionnée' : '🎧'}</span>
+      `;
+      item.addEventListener('click', () => {
+        dzIndex = idx;
+        renderDeezerDeck();
+        const picked = dzTracks[dzIndex];
+        runAction('setTrack', {
+          trackLabel: picked.label,
+          trackCover: picked.cover || null,
+          audioUrl: picked.previewUrl
+        });
       });
+      deckList.appendChild(item);
     });
   }
 
-  // ==================== GAME ACTIONS ====================
+  btnLoadDeezer.addEventListener('click', async () => {
+    const raw = deezerUrlInput.value.trim();
+    if (!raw || !window.SpeakeasyMusic) return;
+    btnLoadDeezer.disabled = true;
+    deezerStatus.textContent = 'Connexion à Deezer…';
+    try {
+      const serverBase = cfg.mode === 'server' ? (cfg.serverUrl || '') : null;
+      const result = await window.SpeakeasyMusic.fetchDeezerPlaylist(raw, serverBase);
+      if (result.tracks.length === 0) {
+        deezerStatus.textContent = 'Aucun extrait 30s disponible dans cette playlist.';
+        return;
+      }
+      dzTracks = result.tracks;
+      dzIndex = 0;
+      renderDeezerDeck();
+      const first = dzTracks[0];
+      await runAction('setTrack', {
+        trackLabel: first.label,
+        trackCover: first.cover || null,
+        audioUrl: first.previewUrl
+      });
+      deezerStatus.textContent = `✓ "${result.playlistTitle}" chargée (${dzTracks.length} titres prêts)`;
+    } catch (err) {
+      deezerStatus.textContent = `✕ ${err.message}`;
+    } finally {
+      btnLoadDeezer.disabled = false;
+    }
+  });
+
+  btnDeckNext.addEventListener('click', async () => {
+    if (dzTracks.length === 0) return;
+    dzIndex = (dzIndex + 1) % dzTracks.length;
+    renderDeezerDeck();
+    const curr = dzTracks[dzIndex];
+    await window.SpeakeasyMusic.refreshDeezerPreview(curr);
+    await runAction('setTrack', {
+      trackLabel: curr.label,
+      trackCover: curr.cover || null,
+      audioUrl: curr.previewUrl
+    });
+  });
+
+  btnDeckShuffle.addEventListener('click', () => {
+    if (dzTracks.length === 0) return;
+    for (let i = dzTracks.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = dzTracks[i];
+      dzTracks[i] = dzTracks[j];
+      dzTracks[j] = tmp;
+    }
+    dzIndex = 0;
+    renderDeezerDeck();
+    const curr = dzTracks[0];
+    runAction('setTrack', {
+      trackLabel: curr.label,
+      trackCover: curr.cover || null,
+      audioUrl: curr.previewUrl
+    });
+  });
+
+  // ==================== GAME ACTIONS & 5-4-3-2-1-GO ====================
   async function runAction(action, payload) {
     window.SoundFX.unlock();
+    if (syncedAudio) syncedAudio.unlock();
     return transport.adminAction(adminPin, action, payload);
   }
 
-  btnStart.addEventListener('click', () => runAction('start'));
+  async function getPreparedRoundPayload() {
+    let curr = dzTracks[dzIndex] || null;
+    if (curr && window.SpeakeasyMusic) {
+      curr = await window.SpeakeasyMusic.refreshDeezerPreview(curr);
+    }
+    const label = currentTrackInput.value.trim() || (curr ? curr.label : '');
+    return {
+      trackLabel: label,
+      trackCover: curr ? curr.cover : null,
+      audioUrl: curr ? curr.previewUrl : null
+    };
+  }
 
-  btnArm.addEventListener('click', () => {
-    const trackLabel = currentTrackInput.value.trim();
-    runAction('arm', { rebound: false, trackLabel, trackCover: activeTrackCover });
+  btnStartCountdown.addEventListener('click', async () => {
+    const payload = await getPreparedRoundPayload();
+    await runAction('countdown', { ...payload, countdownSec: 5 });
+  });
+
+  btnArmDirect.addEventListener('click', async () => {
+    const payload = await getPreparedRoundPayload();
+    await runAction('arm', { rebound: false, ...payload });
   });
 
   btnRebound.addEventListener('click', () => runAction('arm', { rebound: true }));
-  btnTrue.addEventListener('click', () => runAction('judge', { correct: true }));
+
+  btnTrue.addEventListener('click', async () => {
+    await runAction('judge', { correct: true });
+    // Advance selection to next track in Deezer queue for the next round
+    if (dzTracks.length > 1) {
+      dzIndex = (dzIndex + 1) % dzTracks.length;
+      renderDeezerDeck();
+    }
+  });
+
   btnFalse.addEventListener('click', () => runAction('judge', { correct: false }));
   btnCancelBuzz.addEventListener('click', () => runAction('cancelBuzz'));
   btnSkip.addEventListener('click', () => runAction('skip', { reveal: true }));
-  btnReveal.addEventListener('click', () => runAction('reveal', {
-    trackLabel: currentTrackInput.value.trim(),
-    trackCover: activeTrackCover
-  }));
+  btnReveal.addEventListener('click', () => {
+    const curr = dzTracks[dzIndex];
+    runAction('reveal', {
+      trackLabel: currentTrackInput.value.trim(),
+      trackCover: curr ? curr.cover : null
+    });
+  });
   btnFinish.addEventListener('click', () => runAction('finish'));
   btnNewGame.addEventListener('click', () => runAction('reset', { keepPlayers: true }));
 
@@ -504,42 +476,51 @@
   });
 
   currentTrackInput.addEventListener('change', () => {
-    activeTrackCover = null;
-    runAction('setTrack', { trackLabel: currentTrackInput.value.trim(), trackCover: null });
+    runAction('setTrack', { trackLabel: currentTrackInput.value.trim() });
   });
 
-  btnNextFromList.addEventListener('click', () => {
-    const lines = playlistBox.value
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length === 0) return;
-    const next = lines.shift();
-    playlistBox.value = lines.join('\n');
-    currentTrackInput.value = next;
-    activeTrackCover = null;
-    runAction('setTrack', { trackLabel: next, trackCover: null });
-  });
+  function stopAdminCountdownLoop() {
+    if (adminCountdownInterval) {
+      clearInterval(adminCountdownInterval);
+      adminCountdownInterval = null;
+    }
+    lastTickVal = null;
+  }
+
+  function startAdminCountdownLoop(endsAt) {
+    stopAdminCountdownLoop();
+    const update = () => {
+      const sec = Math.ceil((endsAt - Date.now()) / 1000);
+      spotlightTitle.textContent = sec <= 0 ? 'GO !' : String(sec);
+      if (sec > 0 && sec !== lastTickVal) {
+        lastTickVal = sec;
+        window.SoundFX.countdownTick(sec);
+      }
+    };
+    update();
+    adminCountdownInterval = setInterval(update, 100);
+  }
 
   function renderAdmin(state) {
     const phaseLabels = {
       lobby: 'Salle d’attente',
       waiting: `Manche ${state.round || 1} — En pause`,
-      armed: `Manche ${state.round} — Buzzer OUVERT`,
+      countdown: `Manche ${state.round} — Décompte…`,
+      armed: `Manche ${state.round} — Musique & Buzzer OUVERTS`,
       buzzed: `Manche ${state.round} — Buzz !`,
       result: `Manche ${state.round} — Résultat`,
       finished: 'Partie terminée'
     };
     roundBadge.textContent = phaseLabels[state.phase] || state.phase;
 
-    // Play the winner's chosen sound & auto-pause music deck!
+    if (syncedAudio) {
+      syncedAudio.applyDirective(state.audio);
+    }
+
     if (state.phase === 'buzzed' && state.winner) {
       const buzzKey = `${state.roundId}:${state.winner.playerId}`;
       if (buzzKey !== lastBuzzedRoundKey) {
         lastBuzzedRoundKey = buzzKey;
-        if (deck && chkAutoPause && chkAutoPause.checked) {
-          deck.pause();
-        }
         window.SoundFX.buzzWin(state.winner.buzzerSound, state.winner.buzzerCustomAudio);
       }
     }
@@ -578,20 +559,33 @@
     buzzQueueBox.classList.add('hidden');
     spotlightExtra.textContent = '';
 
+    if (state.phase === 'countdown' && state.countdownEndsAt) {
+      spotlightBox.classList.add('is-armed');
+      spotlightSubtitle.textContent = '⏳ DÉCOMPTE EN COURS';
+      spotlightExtra.textContent = state.currentTrack
+        ? `Prochain son : ${state.currentTrack}`
+        : 'La musique démarre au GO !';
+      startAdminCountdownLoop(state.countdownEndsAt);
+    } else {
+      stopAdminCountdownLoop();
+    }
+
     if (state.phase === 'lobby') {
       spotlightSubtitle.textContent = `${state.players.length} joueur${state.players.length > 1 ? 's' : ''} connecté${state.players.length > 1 ? 's' : ''}`;
       spotlightTitle.textContent = 'En attente du lancement';
-      spotlightExtra.textContent = 'Quand tout le monde est installé, clique sur « Lancer la partie ».';
+      spotlightExtra.textContent = 'Charge une playlist Deezer puis clique sur « Lancer la partie (5-4-3-2-1-GO) ».';
     } else if (state.phase === 'waiting') {
       spotlightSubtitle.textContent = 'Buzzers éteints';
       spotlightTitle.textContent = 'Prêt pour la manche';
-      spotlightExtra.textContent = 'Lance la musique puis clique sur « Ouvrir le buzzer ».';
+      spotlightExtra.textContent = state.currentTrack
+        ? `Piste prête : ${state.currentTrack}`
+        : 'Lance le décompte 5-4-3-2-1-GO !';
     } else if (state.phase === 'armed') {
       spotlightBox.classList.add('is-armed');
-      spotlightSubtitle.textContent = '⚡ BUZZER ACTIF';
+      spotlightSubtitle.textContent = '🎵 MUSIQUE EN COURS • BUZZER ACTIF';
       spotlightTitle.textContent = 'Qui va cliquer en premier ?';
-      spotlightExtra.textContent = state.lockedPlayerIds.length > 0
-        ? `Rebond : ${state.lockedPlayerIds.length} joueur(s) bloqué(s)`
+      spotlightExtra.textContent = state.currentTrack
+        ? `Titre secret : ${state.currentTrack}`
         : 'Tous les joueurs peuvent buzzer';
     } else if (state.phase === 'buzzed' && state.winner) {
       spotlightBox.classList.add('is-buzzed');
@@ -599,7 +593,9 @@
       spotlightSubtitle.textContent = `🔥 PREMIER À BUZZER${teamSuffix}`;
       spotlightTitle.textContent = state.winner.pseudo;
       spotlightTitle.style.color = state.winner.color;
-      spotlightExtra.textContent = 'Écoute sa réponse et valide Vrai ou Faux :';
+      spotlightExtra.textContent = state.currentTrack
+        ? `Réponse attendue : ${state.currentTrack}`
+        : 'Écoute sa réponse et valide Vrai ou Faux :';
       judgeRow.classList.remove('hidden');
 
       if (state.buzzQueue.length > 1) {
@@ -622,8 +618,8 @@
         ? `+1 point pour ${r.pseudo}${teamSuffix}`
         : `0 point pour ${r.pseudo}${teamSuffix}`;
       spotlightExtra.textContent = r.correct
-        ? 'Passe à la manche suivante quand tu es prêt !'
-        : 'Tu peux relancer en Rebond pour les autres ou passer à la manche suivante.';
+        ? 'Extrait de 15s en cours ! Passe à la manche suivante quand tu es prêt.'
+        : 'Tu peux relancer en Rebond ou passer à la manche suivante.';
     } else if (state.phase === 'finished') {
       spotlightTitle.style.color = '';
       if (state.teamMode && state.teamStandings.length > 0) {
@@ -642,11 +638,13 @@
       spotlightTitle.style.color = '';
     }
 
-    btnStart.classList.toggle('hidden', state.phase !== 'lobby');
-    btnArm.classList.toggle('hidden', state.phase !== 'waiting' && state.phase !== 'result');
-    btnArm.textContent = state.phase === 'result'
-      ? '⚡ Manche suivante (Tout le monde)'
-      : '⚡ Ouvrir le buzzer';
+    const canStartRound = state.phase === 'lobby' || state.phase === 'waiting' || state.phase === 'result';
+    btnStartCountdown.classList.toggle('hidden', !canStartRound);
+    btnStartCountdown.textContent = state.phase === 'lobby'
+      ? '🎬 Lancer la partie (5-4-3-2-1-GO)'
+      : '⚡ Manche suivante (5-4-3-2-1-GO)';
+
+    btnArmDirect.classList.toggle('hidden', !canStartRound);
 
     const canRebound =
       state.phase === 'result' &&
@@ -656,7 +654,10 @@
     btnRebound.classList.toggle('hidden', !canRebound);
 
     btnCancelBuzz.classList.toggle('hidden', state.phase !== 'buzzed');
-    btnSkip.classList.toggle('hidden', state.phase !== 'armed' && state.phase !== 'buzzed');
+    btnSkip.classList.toggle(
+      'hidden',
+      state.phase !== 'countdown' && state.phase !== 'armed' && state.phase !== 'buzzed'
+    );
 
     const canReveal = Boolean(
       state.currentTrack &&
@@ -666,7 +667,7 @@
     btnReveal.classList.toggle('hidden', !canReveal);
     btnNewGame.classList.toggle('hidden', state.phase !== 'finished');
 
-    if (document.activeElement !== currentTrackInput && typeof state.currentTrack === 'string') {
+    if (document.activeElement !== currentTrackInput && typeof state.currentTrack === 'string' && dzTracks.length === 0) {
       currentTrackInput.value = state.currentTrack;
     }
 

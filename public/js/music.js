@@ -1,6 +1,8 @@
 (function (root) {
   'use strict';
 
+  const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
   function jsonpRequest(url, timeoutMs = 10000) {
     return new Promise((resolve, reject) => {
       const cbName = 'dz_cb_' + Math.random().toString(36).slice(2, 10);
@@ -40,14 +42,6 @@
     });
   }
 
-  function cleanFilenameToTitle(filename) {
-    return String(filename || '')
-      .replace(/\.[^/.]+$/, '')
-      .replace(/^\d{1,3}\s*[-._)]\s*/, '')
-      .replace(/_/g, ' ')
-      .trim();
-  }
-
   function parseDeezerPlaylistId(raw) {
     const str = String(raw || '').trim();
     const m1 = /playlist\/(\d+)/i.exec(str);
@@ -57,10 +51,31 @@
     return null;
   }
 
+  function normalizeDeezerPlaylist(pl) {
+    const now = Date.now();
+    const list = (pl.tracks && Array.isArray(pl.tracks.data) ? pl.tracks.data : [])
+      .filter((t) => Boolean(t.preview))
+      .map((t) => ({
+        id: `dz_${t.id}`,
+        deezerId: t.id,
+        title: t.title || 'Titre inconnu',
+        artist: (t.artist && t.artist.name) || 'Artiste inconnu',
+        label: `${(t.artist && t.artist.name) ? t.artist.name + ' - ' : ''}${t.title || ''}`,
+        cover: (t.album && (t.album.cover_medium || t.album.cover)) || null,
+        previewUrl: t.preview,
+        fetchedAt: now
+      }));
+
+    return {
+      playlistTitle: pl.title || 'Playlist Deezer',
+      totalTracks: pl.nb_tracks || list.length,
+      tracks: list
+    };
+  }
+
   async function fetchDeezerPlaylist(rawInput, serverBaseUrl) {
     const id = parseDeezerPlaylistId(rawInput);
 
-    // If short link (link.deezer.com) in server mode, use server proxy
     if (!id && serverBaseUrl !== null && serverBaseUrl !== undefined) {
       const res = await fetch(`${serverBaseUrl}/api/deezer/playlist?url=${encodeURIComponent(rawInput)}`);
       const data = await res.json();
@@ -81,32 +96,8 @@
     return normalizeDeezerPlaylist(data);
   }
 
-  function normalizeDeezerPlaylist(pl) {
-    const now = Date.now();
-    const list = (pl.tracks && Array.isArray(pl.tracks.data) ? pl.tracks.data : [])
-      .filter((t) => Boolean(t.preview))
-      .map((t) => ({
-        id: `dz_${t.id}`,
-        deezerId: t.id,
-        title: t.title || 'Titre inconnu',
-        artist: (t.artist && t.artist.name) || 'Artiste inconnu',
-        label: `${(t.artist && t.artist.name) ? t.artist.name + ' - ' : ''}${t.title || ''}`,
-        cover: (t.album && (t.album.cover_medium || t.album.cover)) || null,
-        previewUrl: t.preview,
-        fetchedAt: now,
-        source: 'deezer'
-      }));
-
-    return {
-      playlistTitle: pl.title || 'Playlist Deezer',
-      totalTracks: pl.nb_tracks || list.length,
-      tracks: list
-    };
-  }
-
-  async function refreshDeezerPreviewIfNeeded(track) {
-    if (!track || track.source !== 'deezer' || !track.deezerId) return track;
-    // Deezer preview signatures expire roughly after ~15 min; refresh if older than 10 min
+  async function refreshDeezerPreview(track) {
+    if (!track || !track.deezerId) return track;
     if (Date.now() - (track.fetchedAt || 0) < 10 * 60 * 1000) {
       return track;
     }
@@ -117,139 +108,166 @@
         track.fetchedAt = Date.now();
       }
     } catch {
-      // keep existing previewUrl if refresh fails
+      // keep existing URL if refresh fails
     }
     return track;
   }
 
-  function createAudioDeck() {
+  // ==================== SYNCED AUDIO ENGINE (ON EVERY DEVICE) ====================
+  function createSyncedAudioPlayer() {
     const audio = new Audio();
     audio.preload = 'auto';
+    audio.muted = localStorage.getItem('bt_muted') === '1';
 
-    let tracks = [];
-    let currentIndex = -1;
-    let onUpdate = () => {};
+    let unlocked = false;
+    let lastNonce = -1;
+    let lastDirective = null;
+    let clipStopTimer = null;
+    let onNeedsUnlockCb = () => {};
 
-    function emit() {
-      onUpdate({
-        tracks,
-        currentIndex,
-        currentTrack: tracks[currentIndex] || null,
-        playing: !audio.paused && !audio.ended && Boolean(audio.src),
-        currentTime: audio.currentTime || 0,
-        duration: Number.isFinite(audio.duration) ? audio.duration : 0
-      });
+    function clearStopTimer() {
+      if (clipStopTimer) {
+        clearTimeout(clipStopTimer);
+        clipStopTimer = null;
+      }
     }
 
-    audio.addEventListener('timeupdate', emit);
-    audio.addEventListener('play', emit);
-    audio.addEventListener('pause', emit);
-    audio.addEventListener('ended', emit);
-    audio.addEventListener('loadedmetadata', emit);
+    function unlock() {
+      if (unlocked) return Promise.resolve(true);
+      const prevSrc = audio.src;
+      const wasMuted = audio.muted;
+      audio.muted = true;
+      audio.src = SILENT_WAV;
+      return audio.play()
+        .then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+          audio.muted = wasMuted;
+          if (prevSrc && prevSrc !== SILENT_WAV) {
+            audio.src = prevSrc;
+          } else {
+            audio.removeAttribute('src');
+          }
+          unlocked = true;
+          onNeedsUnlockCb(false);
+          if (lastDirective && lastDirective.status === 'playing') {
+            applyDirective(lastDirective, true);
+          }
+          return true;
+        })
+        .catch(() => {
+          audio.muted = wasMuted;
+          return false;
+        });
+    }
+
+    function seekAndPlay(targetSec, maxSec) {
+      clearStopTimer();
+
+      const doPlay = () => {
+        if (typeof targetSec === 'number' && Number.isFinite(audio.duration) && audio.duration > 1) {
+          const safeTime = Math.min(Math.max(0, targetSec), Math.max(0, audio.duration - 2));
+          try {
+            audio.currentTime = safeTime;
+          } catch {
+            // ignore seek errors before ready
+          }
+        }
+        audio.play()
+          .then(() => {
+            unlocked = true;
+            onNeedsUnlockCb(false);
+            if (maxSec && maxSec > 0) {
+              clipStopTimer = setTimeout(() => {
+                audio.pause();
+              }, maxSec * 1000);
+            }
+          })
+          .catch(() => {
+            onNeedsUnlockCb(true);
+          });
+      };
+
+      if (audio.readyState >= 1) {
+        doPlay();
+      } else {
+        const onMeta = () => {
+          audio.removeEventListener('loadedmetadata', onMeta);
+          doPlay();
+        };
+        audio.addEventListener('loadedmetadata', onMeta);
+        audio.load();
+      }
+    }
+
+    function applyDirective(directive, force = false) {
+      if (!directive) {
+        clearStopTimer();
+        audio.pause();
+        lastDirective = null;
+        return;
+      }
+
+      if (!force && directive.nonce === lastNonce) {
+        return;
+      }
+      lastNonce = directive.nonce;
+      lastDirective = directive;
+
+      if (directive.status === 'ready') {
+        clearStopTimer();
+        audio.pause();
+        if (directive.url && audio.src !== directive.url) {
+          audio.src = directive.url;
+          audio.load();
+        }
+        return;
+      }
+
+      if (directive.status === 'paused') {
+        clearStopTimer();
+        audio.pause();
+        return;
+      }
+
+      if (directive.status === 'stopped') {
+        clearStopTimer();
+        audio.pause();
+        try { audio.currentTime = 0; } catch {}
+        return;
+      }
+
+      if (directive.status === 'playing' && directive.url) {
+        const isSameSrc = audio.src === directive.url;
+        if (!isSameSrc) {
+          audio.src = directive.url;
+        }
+        if (directive.resume && isSameSrc && audio.currentTime > 0.2) {
+          seekAndPlay(audio.currentTime, directive.maxSec);
+        } else {
+          seekAndPlay(directive.startSec || 0, directive.maxSec);
+        }
+      }
+    }
 
     return {
-      onUpdate(cb) {
-        onUpdate = cb;
+      unlock,
+      setMuted(next) {
+        audio.muted = Boolean(next);
       },
-      getTracks() {
-        return tracks;
+      onNeedsUnlock(cb) {
+        onNeedsUnlockCb = cb;
       },
-      getCurrentTrack() {
-        return tracks[currentIndex] || null;
-      },
-      setVolume(vol) {
-        audio.volume = Math.max(0, Math.min(1, Number(vol)));
-      },
-      addLocalFiles(fileList) {
-        const added = Array.from(fileList || [])
-          .filter((f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|flac|aac)$/i.test(f.name))
-          .map((file, idx) => ({
-            id: `local_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
-            title: cleanFilenameToTitle(file.name),
-            artist: '',
-            label: cleanFilenameToTitle(file.name),
-            cover: null,
-            previewUrl: URL.createObjectURL(file),
-            source: 'local'
-          }));
-        tracks = tracks.concat(added);
-        if (currentIndex === -1 && tracks.length > 0) {
-          currentIndex = 0;
-        }
-        emit();
-        return added.length;
-      },
-      setDeezerTracks(dzTracks, replace = true) {
-        tracks = replace ? [...dzTracks] : tracks.concat(dzTracks);
-        currentIndex = tracks.length > 0 ? 0 : -1;
-        audio.pause();
-        audio.removeAttribute('src');
-        emit();
-      },
-      shuffle() {
-        for (let i = tracks.length - 1; i > 0; i -= 1) {
-          const j = Math.floor(Math.random() * (i + 1));
-          const tmp = tracks[i];
-          tracks[i] = tracks[j];
-          tracks[j] = tmp;
-        }
-        currentIndex = tracks.length > 0 ? 0 : -1;
-        emit();
-      },
-      clear() {
-        audio.pause();
-        audio.removeAttribute('src');
-        tracks.forEach((t) => {
-          if (t.source === 'local' && t.previewUrl) {
-            try { URL.revokeObjectURL(t.previewUrl); } catch {}
-          }
-        });
-        tracks = [];
-        currentIndex = -1;
-        emit();
-      },
-      select(index) {
-        if (index < 0 || index >= tracks.length) return null;
-        currentIndex = index;
-        emit();
-        return tracks[currentIndex];
-      },
-      next() {
-        if (tracks.length === 0) return null;
-        currentIndex = (currentIndex + 1) % tracks.length;
-        emit();
-        return tracks[currentIndex];
-      },
-      async play(index) {
-        if (typeof index === 'number') {
-          if (index < 0 || index >= tracks.length) return false;
-          currentIndex = index;
-        }
-        if (currentIndex < 0 || currentIndex >= tracks.length) return false;
-        const track = await refreshDeezerPreviewIfNeeded(tracks[currentIndex]);
-        if (audio.src !== track.previewUrl) {
-          audio.src = track.previewUrl;
-        }
-        await audio.play();
-        emit();
-        return true;
-      },
-      pause() {
-        audio.pause();
-        emit();
-      },
-      seek(seconds) {
-        if (Number.isFinite(audio.duration)) {
-          audio.currentTime = Math.max(0, Math.min(audio.duration, Number(seconds) || 0));
-          emit();
-        }
+      applyDirective,
+      getAudioElement() {
+        return audio;
       }
     };
   }
 
   root.SpeakeasyMusic = {
     fetchDeezerPlaylist,
-    createAudioDeck,
-    cleanFilenameToTitle
+    refreshDeezerPreview,
+    createSyncedAudioPlayer
   };
 }(window));

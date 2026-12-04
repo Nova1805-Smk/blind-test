@@ -77,6 +77,14 @@ function createServer(options = {}) {
   );
   const game = BlindTestEngine.createGame();
   const clients = new Set(); // { res, role, playerId }
+  let countdownTimer = null;
+
+  function clearCountdownTimer() {
+    if (countdownTimer) {
+      clearTimeout(countdownTimer);
+      countdownTimer = null;
+    }
+  }
 
   function broadcastState() {
     const publicPayload = `data: ${JSON.stringify({ type: 'state', state: game.getPublicSnapshot() })}\n\n`;
@@ -335,13 +343,36 @@ function createServer(options = {}) {
         let result;
         switch (body.action) {
           case 'start':
+            clearCountdownTimer();
             result = game.startGame();
             break;
+          case 'countdown': {
+            clearCountdownTimer();
+            const sec = Math.max(1, Math.min(10, Number(body.countdownSec) || 5));
+            result = game.startCountdown({
+              trackLabel: body.trackLabel,
+              trackCover: body.trackCover,
+              audioUrl: body.audioUrl,
+              countdownSec: sec
+            });
+            if (result.ok) {
+              countdownTimer = setTimeout(() => {
+                countdownTimer = null;
+                if (game.state.phase === 'countdown') {
+                  game.armBuzzer();
+                  broadcastState();
+                }
+              }, sec * 1000);
+            }
+            break;
+          }
           case 'arm':
+            clearCountdownTimer();
             result = game.armBuzzer({
               rebound: Boolean(body.rebound),
               trackLabel: body.trackLabel,
-              trackCover: body.trackCover
+              trackCover: body.trackCover,
+              audioUrl: body.audioUrl
             });
             break;
           case 'judge':
@@ -351,10 +382,11 @@ function createServer(options = {}) {
             result = game.cancelBuzz();
             break;
           case 'skip':
+            clearCountdownTimer();
             result = game.skipRound({ reveal: Boolean(body.reveal) });
             break;
           case 'setTrack':
-            result = game.setCurrentTrack(body.trackLabel, body.trackCover);
+            result = game.setCurrentTrack(body.trackLabel, body.trackCover, body.audioUrl);
             break;
           case 'reveal':
             result = game.revealTrack(body.trackLabel, body.trackCover);
@@ -372,9 +404,11 @@ function createServer(options = {}) {
             result = game.setPlayerPrefs(body.playerId, { teamId: body.teamId });
             break;
           case 'finish':
+            clearCountdownTimer();
             result = game.finishGame();
             break;
           case 'reset':
+            clearCountdownTimer();
             result = game.resetGame({ keepPlayers: body.keepPlayers !== false });
             break;
           default:
@@ -415,6 +449,7 @@ function createServer(options = {}) {
   keepAliveTimer.unref();
 
   server.on('close', () => {
+    clearCountdownTimer();
     clearInterval(keepAliveTimer);
     for (const client of clients) {
       try {

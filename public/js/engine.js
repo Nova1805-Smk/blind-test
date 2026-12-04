@@ -32,7 +32,7 @@
 
   function createGame() {
     const state = {
-      phase: 'lobby', // lobby | waiting | armed | buzzed | result | finished
+      phase: 'lobby', // lobby | waiting | countdown | armed | buzzed | result | finished
       round: 0,
       roundId: 0,
       teamMode: false,
@@ -44,9 +44,13 @@
       lastResult: null,
       currentTrack: '',
       currentCover: null,
+      currentAudioUrl: null,
       revealedTrack: null,
       revealedCover: null,
       autoRevealOnCorrect: true,
+      countdownEndsAt: null,
+      audioNonce: 0,
+      audio: null,
       armedAt: null,
       colorIndex: 0
     };
@@ -226,8 +230,37 @@
       return { ok: true };
     }
 
-    function armBuzzer({ rebound = false, trackLabel, trackCover } = {}) {
-      if (!rebound) {
+    function startCountdown({ trackLabel, trackCover, audioUrl, countdownSec = 5 } = {}) {
+      state.round += 1;
+      state.roundId += 1;
+      state.lockedPlayerIds = [];
+      state.revealedTrack = null;
+      state.revealedCover = null;
+      state.buzzQueue = [];
+      state.winner = null;
+      state.lastResult = null;
+      if (typeof trackLabel === 'string') {
+        state.currentTrack = trackLabel.trim();
+      }
+      if (trackCover !== undefined) {
+        state.currentCover = typeof trackCover === 'string' && trackCover ? trackCover : null;
+      }
+      if (audioUrl !== undefined) {
+        state.currentAudioUrl = typeof audioUrl === 'string' && audioUrl ? audioUrl : null;
+      }
+      const sec = Math.max(1, Math.min(10, Number(countdownSec) || 5));
+      state.countdownEndsAt = Date.now() + sec * 1000;
+      state.audioNonce += 1;
+      state.audio = state.currentAudioUrl
+        ? { status: 'ready', url: state.currentAudioUrl, nonce: state.audioNonce }
+        : null;
+      state.phase = 'countdown';
+      return { ok: true, round: state.round, countdownEndsAt: state.countdownEndsAt };
+    }
+
+    function armBuzzer({ rebound = false, trackLabel, trackCover, audioUrl } = {}) {
+      const fromCountdown = state.phase === 'countdown';
+      if (!rebound && !fromCountdown) {
         state.round += 1;
         state.lockedPlayerIds = [];
         state.revealedTrack = null;
@@ -238,13 +271,31 @@
         if (trackCover !== undefined) {
           state.currentCover = typeof trackCover === 'string' && trackCover ? trackCover : null;
         }
+        if (audioUrl !== undefined) {
+          state.currentAudioUrl = typeof audioUrl === 'string' && audioUrl ? audioUrl : null;
+        }
       }
+      state.countdownEndsAt = null;
       state.roundId += 1;
       state.buzzQueue = [];
       state.winner = null;
       state.lastResult = null;
       state.armedAt = Date.now();
       state.phase = 'armed';
+
+      if (state.currentAudioUrl) {
+        state.audioNonce += 1;
+        state.audio = {
+          status: 'playing',
+          mode: 'guess',
+          resume: Boolean(rebound),
+          url: state.currentAudioUrl,
+          startSec: 0,
+          maxSec: 30,
+          startedAt: Date.now(),
+          nonce: state.audioNonce
+        };
+      }
       return { ok: true, round: state.round, roundId: state.roundId };
     }
 
@@ -258,6 +309,19 @@
       state.lastResult = null;
       state.armedAt = Date.now();
       state.phase = 'armed';
+      if (state.currentAudioUrl) {
+        state.audioNonce += 1;
+        state.audio = {
+          status: 'playing',
+          mode: 'guess',
+          resume: true,
+          url: state.currentAudioUrl,
+          startSec: 0,
+          maxSec: 30,
+          startedAt: Date.now(),
+          nonce: state.audioNonce
+        };
+      }
       return { ok: true };
     }
 
@@ -303,6 +367,14 @@
         state.buzzQueue.push({ ...entry, buzzerCustomAudio: null });
         state.winner = { ...entry };
         state.phase = 'buzzed';
+        if (state.currentAudioUrl) {
+          state.audioNonce += 1;
+          state.audio = {
+            status: 'paused',
+            url: state.currentAudioUrl,
+            nonce: state.audioNonce
+          };
+        }
         return { ok: true, isFirst: true, entry };
       }
 
@@ -329,6 +401,19 @@
         if (state.autoRevealOnCorrect && state.currentTrack) {
           state.revealedTrack = state.currentTrack;
           state.revealedCover = state.currentCover;
+        }
+        if (state.currentAudioUrl) {
+          state.audioNonce += 1;
+          state.audio = {
+            status: 'playing',
+            mode: 'celebrate',
+            resume: false,
+            url: state.currentAudioUrl,
+            startSec: 8,
+            maxSec: 15,
+            startedAt: Date.now(),
+            nonce: state.audioNonce
+          };
         }
         state.lastResult = {
           playerId: player.id,
@@ -369,18 +454,24 @@
         state.revealedTrack = state.currentTrack;
         state.revealedCover = state.currentCover;
       }
+      state.countdownEndsAt = null;
       state.buzzQueue = [];
       state.winner = null;
       state.lastResult = null;
       state.lockedPlayerIds = [];
       state.phase = 'waiting';
+      state.audioNonce += 1;
+      state.audio = { status: 'stopped', nonce: state.audioNonce };
       return { ok: true };
     }
 
-    function setCurrentTrack(trackLabel, trackCover) {
+    function setCurrentTrack(trackLabel, trackCover, audioUrl) {
       state.currentTrack = typeof trackLabel === 'string' ? trackLabel.trim() : '';
       if (trackCover !== undefined) {
         state.currentCover = typeof trackCover === 'string' && trackCover ? trackCover : null;
+      }
+      if (audioUrl !== undefined) {
+        state.currentAudioUrl = typeof audioUrl === 'string' && audioUrl ? audioUrl : null;
       }
       return { ok: true };
     }
@@ -427,6 +518,9 @@
 
     function finishGame() {
       state.phase = 'finished';
+      state.countdownEndsAt = null;
+      state.audioNonce += 1;
+      state.audio = { status: 'stopped', nonce: state.audioNonce };
       return { ok: true };
     }
 
@@ -440,8 +534,12 @@
       state.lastResult = null;
       state.currentTrack = '';
       state.currentCover = null;
+      state.currentAudioUrl = null;
       state.revealedTrack = null;
       state.revealedCover = null;
+      state.countdownEndsAt = null;
+      state.audioNonce += 1;
+      state.audio = null;
       state.armedAt = null;
 
       if (keepPlayers) {
@@ -503,9 +601,12 @@
 
     function getPublicSnapshot() {
       return {
+        serverNow: Date.now(),
         phase: state.phase,
         round: state.round,
         roundId: state.roundId,
+        countdownEndsAt: state.countdownEndsAt,
+        audio: state.audio ? { ...state.audio } : null,
         teamMode: state.teamMode,
         teams: state.teams.map((t) => ({ ...t })),
         teamStandings: state.teamMode ? getTeamStandings() : [],
@@ -535,6 +636,7 @@
       configureTeams,
       setConnected,
       startGame,
+      startCountdown,
       armBuzzer,
       cancelBuzz,
       buzz,

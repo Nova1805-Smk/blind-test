@@ -16,10 +16,6 @@
   const pseudoInput = document.getElementById('pseudoInput');
   const joinBtn = document.getElementById('joinBtn');
 
-  const gunHeroContainer = document.getElementById('gunHeroContainer');
-  const gunExplodeSlider = document.getElementById('gunExplodeSlider');
-  const gunExplodeToggle = document.getElementById('gunExplodeToggle');
-
   const loginTeamField = document.getElementById('loginTeamField');
   const loginTeamGrid = document.getElementById('loginTeamGrid');
   const stylePickerGrid = document.getElementById('stylePickerGrid');
@@ -32,6 +28,8 @@
   const connStatus = document.getElementById('connStatus');
   const connStatusText = document.getElementById('connStatusText');
   const muteBtn = document.getElementById('muteBtn');
+  const audioUnlockBar = document.getElementById('audioUnlockBar');
+  const btnUnlockAudio = document.getElementById('btnUnlockAudio');
 
   const myAvatar = document.getElementById('myAvatar');
   const myPseudo = document.getElementById('myPseudo');
@@ -42,6 +40,8 @@
   const lobbyTeamPickerWrap = document.getElementById('lobbyTeamPickerWrap');
   const lobbyTeamGrid = document.getElementById('lobbyTeamGrid');
   const lobbyPlayers = document.getElementById('lobbyPlayers');
+  const stageCountdown = document.getElementById('stageCountdown');
+  const countdownNumber = document.getElementById('countdownNumber');
   const stageBuzzer = document.getElementById('stageBuzzer');
   const stageFinished = document.getElementById('stageFinished');
   const finishedSubtitle = document.getElementById('finishedSubtitle');
@@ -67,7 +67,9 @@
   let currentState = null;
   let lastSoundKey = '';
   let buzzInFlight = false;
-  let gunController = null;
+  let clockOffsetMs = 0;
+  let countdownInterval = null;
+  let lastTickVal = null;
 
   let selectedStyle = localStorage.getItem('bt_pref_style') || 'gold';
   let selectedSound = localStorage.getItem('bt_pref_sound') || 'bell';
@@ -75,38 +77,26 @@
   let customLocalPlayUrl = null;
   let customSharedDataUrl = null;
 
-  // Initialize 3D Exploded Revolver Hero
-  if (window.Gun3D && gunHeroContainer) {
-    window.Gun3D.mountRevolverHero(gunHeroContainer, {
-      initialExplode: 0.18,
-      scrollExplode: true,
-      showLabels: true
-    }).then((ctrl) => {
-      gunController = ctrl;
+  const syncedAudio = window.SpeakeasyMusic
+    ? window.SpeakeasyMusic.createSyncedAudioPlayer()
+    : null;
+
+  if (syncedAudio) {
+    syncedAudio.onNeedsUnlock((needed) => {
+      audioUnlockBar.classList.toggle('hidden', !needed);
     });
-
-    if (gunExplodeSlider) {
-      gunExplodeSlider.addEventListener('input', () => {
-        const val = Number(gunExplodeSlider.value) / 100;
-        if (gunController) gunController.setExplode(val, true);
-      });
-    }
-
-    if (gunExplodeToggle) {
-      let exploded = false;
-      gunExplodeToggle.addEventListener('click', () => {
-        exploded = !exploded;
-        const val = exploded ? 1 : 0;
-        if (gunExplodeSlider) gunExplodeSlider.value = String(val * 100);
-        gunExplodeToggle.textContent = exploded ? 'Assembler' : 'Décomposer';
-        if (gunController) gunController.setExplode(val, true);
-      });
-    }
   }
+
+  btnUnlockAudio.addEventListener('click', () => {
+    window.SoundFX.unlock();
+    if (syncedAudio) syncedAudio.unlock();
+  });
 
   // Mute button
   function updateMuteUI() {
-    muteBtn.textContent = window.SoundFX.isMuted() ? '🔇' : '🔊';
+    const muted = window.SoundFX.isMuted();
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+    if (syncedAudio) syncedAudio.setMuted(muted);
   }
   updateMuteUI();
   muteBtn.addEventListener('click', () => {
@@ -233,6 +223,9 @@
   });
 
   transport.onState((state) => {
+    if (typeof state.serverNow === 'number') {
+      clockOffsetMs = state.serverNow - Date.now();
+    }
     currentState = state;
     updateLoginTeamPreview(state);
 
@@ -244,6 +237,7 @@
       myPlayer = null;
       viewGame.classList.add('hidden');
       viewLogin.classList.remove('hidden');
+      if (syncedAudio) syncedAudio.applyDirective(null);
       showLoginError('Tu as été retiré de la table par le Parrain.');
       return;
     }
@@ -333,6 +327,9 @@
       viewGame.classList.remove('hidden');
 
       if (res.state) {
+        if (typeof res.state.serverNow === 'number') {
+          clockOffsetMs = res.state.serverNow - Date.now();
+        }
         currentState = res.state;
         const me = res.state.players.find((p) => p.id === myPlayer.id) || myPlayer;
         renderGame(res.state, me);
@@ -350,6 +347,8 @@
   loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     window.SoundFX.unlock();
+    if (syncedAudio) syncedAudio.unlock();
+
     const pseudo = pseudoInput.value.trim();
     const room = roomInput.value.trim().toUpperCase();
     if (!pseudo) {
@@ -372,6 +371,7 @@
     if (currentState.lockedPlayerIds.includes(myPlayer.id)) return;
 
     window.SoundFX.unlock();
+    if (syncedAudio) syncedAudio.unlock();
     buzzInFlight = true;
 
     try {
@@ -408,6 +408,33 @@
       }
     }
   });
+
+  function stopCountdownLoop() {
+    if (countdownInterval) {
+      clearInterval(countdownInterval);
+      countdownInterval = null;
+    }
+    lastTickVal = null;
+  }
+
+  function startCountdownLoop(endsAt) {
+    stopCountdownLoop();
+    const update = () => {
+      const remainingMs = endsAt - (Date.now() + clockOffsetMs);
+      const sec = Math.ceil(remainingMs / 1000);
+      if (sec <= 0) {
+        countdownNumber.textContent = 'GO !';
+        return;
+      }
+      countdownNumber.textContent = String(sec);
+      if (sec !== lastTickVal) {
+        lastTickVal = sec;
+        window.SoundFX.countdownTick(sec);
+      }
+    };
+    update();
+    countdownInterval = setInterval(update, 100);
+  }
 
   function setBuzzerVisual(variant, styleId, icon, label, hint, enabled) {
     const themeClass = variant === 'armed' ? ` buzzer-theme-${styleId || 'gold'}` : '';
@@ -516,9 +543,23 @@
 
     playPhaseSound(state, me);
 
+    if (syncedAudio) {
+      syncedAudio.applyDirective(state.audio);
+    }
+
     stageLobby.classList.toggle('hidden', state.phase !== 'lobby');
+    stageCountdown.classList.toggle('hidden', state.phase !== 'countdown');
     stageFinished.classList.toggle('hidden', state.phase !== 'finished');
-    stageBuzzer.classList.toggle('hidden', state.phase === 'lobby' || state.phase === 'finished');
+    stageBuzzer.classList.toggle(
+      'hidden',
+      state.phase === 'lobby' || state.phase === 'countdown' || state.phase === 'finished'
+    );
+
+    if (state.phase === 'countdown' && state.countdownEndsAt) {
+      startCountdownLoop(state.countdownEndsAt);
+      return;
+    }
+    stopCountdownLoop();
 
     if (state.phase === 'lobby') {
       if (state.teamMode && state.teams.length > 0) {
@@ -566,7 +607,7 @@
 
     if (state.phase === 'waiting') {
       buzzerStatusText.textContent = 'Prépare-toi…';
-      buzzerSubtext.textContent = 'Le Parrain va bientôt ouvrir le buzzer';
+      buzzerSubtext.textContent = 'Le Parrain va bientôt lancer la manche';
       setBuzzerVisual('off', me.buzzerStyle, '⏳', 'ATTENDS', 'Buzzer fermé', false);
     } else if (state.phase === 'armed') {
       if (isLocked) {
@@ -574,7 +615,7 @@
         buzzerSubtext.textContent = 'Tu as déjà tenté cette manche, laisse les autres buzzer !';
         setBuzzerVisual('dimmed', me.buzzerStyle, '🚫', 'BLOQUÉ', 'Manche suivante', false);
       } else {
-        buzzerStatusText.textContent = 'Tends l’oreille et frappe vite !';
+        buzzerStatusText.textContent = 'Écoute la musique et frappe vite !';
         buzzerSubtext.textContent = 'Le premier à cliquer s’illumine';
         setBuzzerVisual('armed', me.buzzerStyle, styleObj.icon, 'BUZZ !', styleObj.name, true);
       }
@@ -596,14 +637,14 @@
       const teamSuffix = r.teamName ? ` (${r.teamName})` : '';
       if (r.playerId === me.id && r.correct) {
         buzzerStatusText.textContent = 'Magnifico ! +1 point 🎉';
-        buzzerSubtext.textContent = 'Prépare-toi pour la prochaine musique';
+        buzzerSubtext.textContent = 'Profite de l’extrait de 15s !';
         setBuzzerVisual('lit', me.buzzerStyle, '✅', '+1 PT', 'Bonne réponse !', false);
       } else {
         buzzerStatusText.textContent = r.correct
           ? `Point pour ${r.pseudo}${teamSuffix} !`
           : `Raté pour ${r.pseudo}${teamSuffix} (0 pt)`;
-        buzzerSubtext.textContent = 'En attente de la suite…';
-        setBuzzerVisual('off', me.buzzerStyle, r.correct ? '👏' : '❌', r.correct ? 'VALIDÉ' : 'FAUX', '', false);
+        buzzerSubtext.textContent = r.correct ? 'Extrait de 15s en cours…' : 'En attente de la suite…';
+        setBuzzerVisual('off', me.buzzerStyle, r.correct ? '🥂' : '❌', r.correct ? 'VALIDÉ' : 'FAUX', '', false);
       }
 
       resultBanner.className = `result-banner ${r.correct ? 'is-correct' : 'is-wrong'}`;

@@ -5,7 +5,6 @@
   const transport = window.BlindTestTransport.createTransport();
 
   const tvRoundTag = document.getElementById('tvRoundTag');
-  const tvGunContainer = document.getElementById('tvGunContainer');
   const tvEmoji = document.getElementById('tvEmoji');
   const tvTitle = document.getElementById('tvTitle');
   const tvSub = document.getElementById('tvSub');
@@ -20,20 +19,17 @@
 
   let lastTvBuzzKey = '';
   let lastResultKey = '';
-  let tvGun = null;
+  let clockOffsetMs = 0;
+  let tvCountdownInterval = null;
+  let lastTickVal = null;
 
-  if (window.Gun3D && tvGunContainer) {
-    window.Gun3D.mountRevolverHero(tvGunContainer, {
-      compact: true,
-      initialExplode: 0.45,
-      showLabels: false
-    }).then((ctrl) => {
-      tvGun = ctrl;
-    });
-  }
+  const syncedAudio = window.SpeakeasyMusic
+    ? window.SpeakeasyMusic.createSyncedAudioPlayer()
+    : null;
 
   document.addEventListener('click', () => {
     if (window.SoundFX) window.SoundFX.unlock();
+    if (syncedAudio) syncedAudio.unlock();
   }, { once: true });
 
   transport.onState(renderTV);
@@ -75,40 +71,68 @@
       .replace(/"/g, '&quot;');
   }
 
+  function stopTvCountdown() {
+    if (tvCountdownInterval) {
+      clearInterval(tvCountdownInterval);
+      tvCountdownInterval = null;
+    }
+    lastTickVal = null;
+  }
+
+  function startTvCountdown(endsAt) {
+    stopTvCountdown();
+    const update = () => {
+      const remainingMs = endsAt - (Date.now() + clockOffsetMs);
+      const sec = Math.ceil(remainingMs / 1000);
+      tvTitle.textContent = sec <= 0 ? 'GO !' : String(sec);
+      if (sec > 0 && sec !== lastTickVal) {
+        lastTickVal = sec;
+        if (window.SoundFX) window.SoundFX.countdownTick(sec);
+      }
+    };
+    update();
+    tvCountdownInterval = setInterval(update, 100);
+  }
+
   function renderTV(state) {
+    if (typeof state.serverNow === 'number') {
+      clockOffsetMs = state.serverNow - Date.now();
+    }
+
+    if (syncedAudio) {
+      syncedAudio.applyDirective(state.audio);
+    }
+
     tvCount.textContent = `${state.players.length} joueur${state.players.length > 1 ? 's' : ''}`;
 
     tvRevealed.classList.add('hidden');
     tvPodium.classList.add('hidden');
     tvTitle.style.color = '';
 
+    if (state.phase === 'countdown' && state.countdownEndsAt) {
+      tvRoundTag.textContent = `Manche ${state.round}`;
+      tvEmoji.textContent = '⏳';
+      tvSub.textContent = 'Préparez-vous… La musique démarre au GO !';
+      startTvCountdown(state.countdownEndsAt);
+    } else {
+      stopTvCountdown();
+    }
+
     if (state.phase === 'lobby') {
       tvRoundTag.textContent = 'Salle d’attente';
       tvEmoji.textContent = '🥃';
       tvTitle.textContent = 'Bienvenue au Speakeasy';
       tvSub.textContent = 'Rejoignez la table avec votre pseudo et choisissez votre buzzer !';
-      if (tvGun) {
-        tvGun.setExplode(0.55);
-        tvGun.setMood('idle');
-      }
     } else if (state.phase === 'waiting') {
       tvRoundTag.textContent = `Manche ${state.round || 1}`;
       tvEmoji.textContent = '⏳';
       tvTitle.textContent = 'Silence dans la salle…';
-      tvSub.textContent = 'Le buzzer va s’ouvrir d’un instant à l’autre';
-      if (tvGun) {
-        tvGun.setExplode(0);
-        tvGun.setMood('idle');
-      }
+      tvSub.textContent = 'La manche va démarrer d’un instant à l’autre';
     } else if (state.phase === 'armed') {
       tvRoundTag.textContent = `Manche ${state.round}`;
       tvEmoji.textContent = '⚡';
       tvTitle.textContent = 'BUZZEZ !';
-      tvSub.textContent = 'Qui dégaine le plus vite ?';
-      if (tvGun) {
-        tvGun.setExplode(0);
-        tvGun.setMood('armed');
-      }
+      tvSub.textContent = 'Écoutez la musique et cliquez le plus vite possible !';
     } else if (state.phase === 'buzzed' && state.winner) {
       tvRoundTag.textContent = `Manche ${state.round}`;
       tvEmoji.textContent = state.winner.teamEmblem || '🔥';
@@ -121,7 +145,6 @@
       const buzzKey = `${state.roundId}:${state.winner.playerId}`;
       if (buzzKey !== lastTvBuzzKey) {
         lastTvBuzzKey = buzzKey;
-        if (tvGun) tvGun.setMood('buzzed');
         if (window.SoundFX) {
           window.SoundFX.buzzWin(state.winner.buzzerSound, state.winner.buzzerCustomAudio);
         }
@@ -132,14 +155,13 @@
       tvRoundTag.textContent = `Manche ${state.round}`;
       tvEmoji.textContent = r.correct ? '🥂' : '❌';
       tvTitle.textContent = r.correct ? `+1 point pour ${r.pseudo}${teamSuffix} !` : `Raté pour ${r.pseudo}${teamSuffix} !`;
-      tvSub.textContent = r.correct ? 'Magnifico !' : '0 point sur ce coup-là';
+      tvSub.textContent = r.correct ? 'Extrait de 15s au meilleur moment !' : '0 point sur ce coup-là';
 
       const resKey = `${state.roundId}:${r.playerId}:${r.correct}`;
       if (resKey !== lastResultKey) {
         lastResultKey = resKey;
         if (r.correct && window.SpeakeasyFX) window.SpeakeasyFX.burstGold();
       }
-      if (tvGun) tvGun.setMood('idle');
     } else if (state.phase === 'finished') {
       tvRoundTag.textContent = 'Fin de la soirée';
       tvEmoji.textContent = '👑';
@@ -150,7 +172,6 @@
         : 'Fin de partie';
       tvSub.textContent = 'Merci d’avoir joué au Speakeasy !';
 
-      if (tvGun) tvGun.setExplode(0.85);
       if (window.SpeakeasyFX) window.SpeakeasyFX.victoryRain();
 
       tvPodium.classList.remove('hidden');

@@ -176,6 +176,46 @@ describe('BlindTestEngine', () => {
     assert.equal(postSnap.revealedTrack, 'Daft Punk - Instant Crush');
     assert.equal(postSnap.revealedCover, 'https://cdn-images.dzcdn.net/cover.jpg');
   });
+
+  it('handles 5-4-3-2-1-GO countdown, synced audio without leaking title, and 15s celebration clip', () => {
+    const game = BlindTestEngine.createGame();
+    const p1 = game.joinPlayer({ pseudo: 'Soso' }).player;
+
+    const cd = game.startCountdown({
+      trackLabel: 'Stromae - Alors on danse',
+      trackCover: 'https://cdn-images.dzcdn.net/stromae.jpg',
+      audioUrl: 'https://cdnt-preview.dzcdn.net/api/1/1/random-hash.mp3',
+      countdownSec: 5
+    });
+    assert.equal(cd.ok, true);
+    assert.equal(game.state.phase, 'countdown');
+
+    const cdSnap = game.getPublicSnapshot();
+    assert.equal(cdSnap.revealedTrack, null);
+    assert.equal(cdSnap.revealedCover, null);
+    assert.equal('currentTrack' in cdSnap, false);
+    assert.equal(cdSnap.audio.status, 'ready');
+    assert.equal(cdSnap.audio.url, 'https://cdnt-preview.dzcdn.net/api/1/1/random-hash.mp3');
+
+    // Countdown finishes -> buzzer opens & music starts playing
+    const armed = game.armBuzzer();
+    assert.equal(game.state.phase, 'armed');
+    assert.equal(game.getPublicSnapshot().audio.status, 'playing');
+    assert.equal(game.getPublicSnapshot().audio.mode, 'guess');
+
+    // Buzz pauses music
+    game.buzz({ playerId: p1.id, roundId: armed.roundId, now: 3000 });
+    assert.equal(game.getPublicSnapshot().audio.status, 'paused');
+
+    // Correct answer reveals title + plays 15s celebration clip at best moment (startSec=8, maxSec=15)
+    game.judgeAnswer({ correct: true });
+    const resSnap = game.getPublicSnapshot();
+    assert.equal(resSnap.revealedTrack, 'Stromae - Alors on danse');
+    assert.equal(resSnap.audio.status, 'playing');
+    assert.equal(resSnap.audio.mode, 'celebrate');
+    assert.equal(resSnap.audio.startSec, 8);
+    assert.equal(resSnap.audio.maxSec, 15);
+  });
 });
 
 describe('HTTP + SSE Server Handler', () => {
